@@ -104,16 +104,47 @@
   .access-form { @apply w-full max-w-[28rem]; }
   .back-home { @apply mt-6 flex justify-center text-sm text-pine; }
   .lead { @apply mb-6 mt-1; }
-  .app-shell { @apply min-h-screen; }
-  .app-main { @apply min-w-0 lg:ml-[14.25rem]; }
-  .sidebar { @apply fixed inset-y-0 left-0 z-30 hidden w-[14.25rem] flex-col bg-forest p-4 text-white lg:flex; }
-  .sidebar > .brand { @apply mx-2 my-2; }
-  .sidebar nav { @apply mt-8 grid gap-1; }
-  .sidebar nav a { @apply flex min-h-10 items-center gap-3 rounded-xl px-3 py-2 text-sm text-white/82 hover:bg-white/10; }
+  .app-shell {
+    --sidebar-compact: 4.75rem;
+    --sidebar-expanded: 14.25rem;
+    @apply min-h-screen;
+  }
+  .app-main { @apply min-w-0; }
+  .sidebar { @apply fixed inset-y-0 left-0 z-30 hidden flex-col bg-forest p-4 text-white lg:flex; width: var(--sidebar-compact); }
+  .sidebar > .brand { @apply mb-3 mt-2 min-h-10 gap-3 whitespace-nowrap pl-0.5; }
+  .sidebar > .brand > span { @apply shrink-0; }
+  .sidebar nav { @apply mb-4 mt-3 grid grid-cols-1 gap-1; }
+  .sidebar nav a, .sidebar-toggle, .sidebar-bottom a, .sidebar-bottom button {
+    @apply flex min-h-10 w-full items-center gap-3 rounded-xl px-[13px] py-2 text-left text-sm whitespace-nowrap text-white/82 hover:bg-white/10;
+  }
+  .sidebar svg { @apply shrink-0; }
   .sidebar nav a[aria-current] { @apply bg-white font-semibold text-forest; }
-  .sidebar-bottom { @apply mt-auto grid gap-3 border-t border-white/15 pt-4 text-sm; }
+  .sidebar-toggle[aria-pressed="true"] { @apply bg-white/15 text-white; }
+  .sidebar-bottom { @apply mt-auto grid grid-cols-1 gap-1 border-t border-white/15 pt-3 text-sm; }
+  .sidebar-profile { @apply mb-1 flex items-center gap-3 whitespace-nowrap pl-1; }
+  .sidebar-profile .sidebar-label { @apply min-w-0; }
+  .sidebar-profile strong { @apply block truncate; }
   .sidebar-bottom small { @apply block text-white/70; }
-  .sidebar-bottom a, .sidebar-bottom button { @apply w-fit text-white/80 hover:text-white; }
+  .sidebar :is(.sidebar-label, .brand strong) { opacity: 0; transition: opacity 140ms ease; }
+  .app-shell[data-menu-pinned="true"] .sidebar,
+  .sidebar:has(:focus-visible:not(.sidebar-toggle)) { width: var(--sidebar-expanded); }
+  .app-shell[data-menu-pinned="true"] .sidebar :is(.sidebar-label, .brand strong),
+  .sidebar:has(:focus-visible:not(.sidebar-toggle)) :is(.sidebar-label, .brand strong) { opacity: 1; }
+  @media (hover: hover) and (pointer: fine) {
+    .sidebar[data-suppress-hover="false"]:hover { width: var(--sidebar-expanded); }
+    .sidebar[data-suppress-hover="false"]:hover :is(.sidebar-label, .brand strong) { opacity: 1; }
+  }
+  @media (width >= 64rem) {
+    .app-main { margin-left: var(--sidebar-compact); }
+    .app-shell[data-menu-pinned="true"] .app-main { margin-left: var(--sidebar-expanded); }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .sidebar { transition: width 220ms ease; }
+    .app-main { transition: margin-left 220ms ease; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .sidebar :is(.sidebar-label, .brand strong) { transition: none; }
+  }
   .avatar { @apply grid size-9 shrink-0 place-items-center rounded-full bg-mist text-sm font-bold text-pine; }
   .app-header { @apply sticky top-0 z-20 flex min-h-16 items-center justify-between gap-2 border-b border-[#D1D4D3] bg-white px-4 py-2 lg:px-7; }
   .app-header small, .app-header strong { @apply block; }
@@ -388,7 +419,7 @@
 .install-app { margin-top: .85rem; }
 .install-app p { margin: .5rem 0 0; font-size: .9rem; }
 .public-header, .app-header { padding-top: env(safe-area-inset-top, 0px); }
-.sidebar { padding-bottom: max(1rem, env(safe-area-inset-bottom)); overflow-y: auto; }
+.sidebar { padding-bottom: max(1rem, env(safe-area-inset-bottom)); overflow-x: hidden; overflow-y: auto; scrollbar-width: none; }
 .toasts { bottom: max(1rem, env(safe-area-inset-bottom)); }
 
 @media (max-width: 639px) {

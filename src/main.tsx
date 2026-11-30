@@ -3,7 +3,7 @@ import { disablePush, pushConfigured, registerWorker } from './lib/push'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
-import { BarChart3, Bell, CalendarDays, FolderKanban, House, Leaf, LogOut, Map, Megaphone, MessageSquare, Plus, ShieldCheck, UserRound } from 'lucide-react'
+import { BarChart3, Bell, CalendarDays, FolderKanban, House, Leaf, LogOut, Map, Megaphone, Menu, MessageSquare, Pin, Plus, ShieldCheck, UserRound } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { AuthProvider, useAuth } from './auth'
 import { AuthScreen } from './AuthScreens'
@@ -40,6 +40,8 @@ function Redirect({ to }: { to: string }) {
 }
 
 function Shell({ page, me, noticeCount, onExit, children }: { page: string; me: api.Profile | null; noticeCount: number; onExit: () => void; children: ReactNode }) {
+  const [menuPinned, setMenuPinned] = useState(false)
+  const [suppressMenuHover, setSuppressMenuHover] = useState(false)
   const canCreate = api.isOrg(me)
   const create = me ? '#/crear' : '#/acceso/crear'
   const title = titles[page] ?? navItems.find(([id]) => id === page)?.[1] ?? 'Yoltlalli'
@@ -56,10 +58,32 @@ function Shell({ page, me, noticeCount, onExit, children }: { page: string; me: 
     me ? ['Avisos', Bell, '#/avisos', page === 'avisos'] : ['Comunidad', MessageSquare, '#/comunidad', page === 'comunidad'],
     ['Cuenta', UserRound, me ? '#/cuenta' : '#/acceso', ['cuenta', 'crear', 'mis-eventos', 'seguimiento', 'proyectos', 'proyecto', 'admin'].includes(page) || Boolean(me && page === 'comunidad')],
   ]
-  return <div className="app-shell">
-    <aside className="sidebar"><Brand /><nav aria-label="Navegación del panel">{visible.map(([id, label, Icon]) =>
-      <a key={id} href={id === 'crear' ? create : '#/' + id} aria-current={id === page ? 'page' : undefined}><Icon size={18} />{label}</a>
-    )}</nav><div className="sidebar-bottom">{me && <div className="icon-line"><span className="avatar">{me.name.slice(0, 1).toUpperCase()}</span><div><strong>{me.name}</strong><small>{me.role}</small></div></div>}<a href="#/">Volver al sitio público</a>{me && <button className="icon-line" onClick={onExit}><LogOut size={15} />Cerrar sesión</button>}</div></aside>
+  return <div className="app-shell" data-menu-pinned={menuPinned}>
+    <aside className="sidebar" data-suppress-hover={suppressMenuHover} onPointerLeave={() => setSuppressMenuHover(false)}>
+      <Brand />
+      <button type="button" className="sidebar-toggle" aria-label="Fijar menú lateral" aria-pressed={menuPinned}
+        title={menuPinned ? 'Desfijar menú lateral' : 'Fijar menú lateral'} onClick={() => {
+          setSuppressMenuHover(menuPinned)
+          setMenuPinned(!menuPinned)
+        }}>
+        {menuPinned ? <Pin size={18} aria-hidden="true" /> : <Menu size={18} aria-hidden="true" />}
+        <span className="sidebar-label">Menú</span>
+      </button>
+      <nav aria-label="Navegación del panel">
+        {visible.map(([id, label, Icon]) => <a key={id} href={id === 'crear' ? create : '#/' + id}
+          title={label} aria-current={id === page ? 'page' : undefined}>
+          <Icon size={18} aria-hidden="true" /><span className="sidebar-label">{label}</span>
+        </a>)}
+      </nav>
+      <div className="sidebar-bottom">
+        {me && <div className="sidebar-profile">
+          <span className="avatar" aria-hidden="true">{me.name.slice(0, 1).toUpperCase()}</span>
+          <div className="sidebar-label"><strong title={me.name}>{me.name}</strong><small>{me.role}</small></div>
+        </div>}
+        <a href="#/" title="Volver al sitio público"><House size={18} aria-hidden="true" /><span className="sidebar-label">Volver al sitio público</span></a>
+        {me && <button type="button" title="Cerrar sesión" onClick={onExit}><LogOut size={18} aria-hidden="true" /><span className="sidebar-label">Cerrar sesión</span></button>}
+      </div>
+    </aside>
     <div className="app-main"><header className="app-header">
       <div><small>Yoltlalli Hidalgo</small><strong>{title}</strong></div>
       <div className="header-actions">{me ? <span className="profile-label">{me.role}</span> : <><a className="login-link" href="#/acceso">Iniciar sesión</a><a className="button outline" href="#/registro">Registrarme</a></>}
