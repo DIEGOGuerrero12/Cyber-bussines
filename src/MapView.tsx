@@ -15,6 +15,10 @@ type Props = {
   onOutside?: () => void
   /** Marcadores del sitio del proyecto (distintos del punto de reunión). */
   sites?: { lat: number; lng: number; title: string }[]
+  /** Necesidades y resultados (distintos de las jornadas por icono y color). */
+  markers?: { id: string; lat: number; lng: number; kind: 'need' | 'result'; title: string }[]
+  selectedMarker?: string
+  onMarker?: (id: string) => void
   className?: string
   label: string
 }
@@ -30,9 +34,11 @@ const outline = HIDALGO_RING.map(([lng, lat]) => [lat, lng] as [number, number])
 const siteIcon = L.divIcon({ className: '', html: '<span class="site-pin"></span>', iconSize: [30, 30], iconAnchor: [15, 15] })
 
 const NO_EVENTS: Event[] = []
+const NO_MARKERS: NonNullable<Props['markers']> = []
+const glyphIcon = (kind: 'need' | 'result', selected: boolean) => L.divIcon({ className: '', html: `<span class="glyph glyph-${kind}${selected ? ' pin-on' : ''}">${kind === 'need' ? '!' : '✓'}</span>`, iconSize: [34, 34], iconAnchor: [17, 17] })
 const NO_SITES: NonNullable<Props['sites']> = []
 
-export function MapView({ events = NO_EVENTS, selectedId, onSelect, point, onPick, onOutside, sites = NO_SITES, className = '', label }: Props) {
+export function MapView({ events = NO_EVENTS, selectedId, onSelect, point, onPick, onOutside, sites = NO_SITES, markers = NO_MARKERS, selectedMarker, onMarker, className = '', label }: Props) {
   const host = useRef<HTMLDivElement>(null)
   const map = useRef<L.Map | null>(null)
   const layer = useRef<L.LayerGroup | null>(null)
@@ -66,19 +72,24 @@ export function MapView({ events = NO_EVENTS, selectedId, onSelect, point, onPic
     if (!group) return
     group.clearLayers()
     sites.forEach(site => L.marker([site.lat, site.lng], { icon: siteIcon, title: 'Proyecto: ' + site.title, alt: 'Proyecto: ' + site.title, keyboard: false, zIndexOffset: -100 }).addTo(group))
+    markers.forEach(item => {
+      const marker = L.marker([item.lat, item.lng], { icon: glyphIcon(item.kind, item.id === selectedMarker), title: item.title, alt: item.title, keyboard: true })
+      marker.on('click', () => onMarker?.(item.id))
+      marker.addTo(group)
+    })
     events.filter(event => event.lat != null && event.lng != null).forEach(event => {
       const marker = L.marker([event.lat!, event.lng!], { icon: icon(event.category, event.id === selectedId), title: event.title, keyboard: true, alt: event.title })
       marker.on('click', () => onSelect?.(event.id))
       marker.addTo(group)
     })
-  }, [events, selectedId, onSelect, sites])
+  }, [events, selectedId, onSelect, sites, markers, selectedMarker, onMarker])
 
   // Enfoca el evento seleccionado.
   useEffect(() => {
     const instance = map.current
-    const current = events.find(event => event.id === selectedId)
+    const current = events.find(event => event.id === selectedId) ?? markers.find(item => item.id === selectedMarker)
     if (instance && current?.lat != null && current.lng != null) instance.flyTo([current.lat, current.lng], Math.max(instance.getZoom(), 11), { duration: .6 })
-  }, [selectedId]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [selectedId, selectedMarker]) // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     const instance = map.current

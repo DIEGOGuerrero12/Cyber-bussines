@@ -3,12 +3,14 @@ import { disablePush, pushConfigured, registerWorker } from './lib/push'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
-import { BarChart3, Bell, CalendarDays, FolderKanban, House, Leaf, LogOut, Map, MessageSquare, Plus, ShieldCheck, UserRound } from 'lucide-react'
+import { BarChart3, Bell, CalendarDays, FolderKanban, House, Leaf, LogOut, Map, Megaphone, MessageSquare, Plus, ShieldCheck, UserRound } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { AuthProvider, useAuth } from './auth'
 import { AuthScreen } from './AuthScreens'
 import { AdminPanel, IndicatorPage, VerifyCertificate } from './Admin'
 import { CreateProject, ProjectPage, ProjectsList } from './Projects'
+import { NeedPage, NeedsBoard, ReportNeed } from './Needs'
+import type { NeedsState } from './Needs'
 import { blankFilters, Community, CreateEvent, Dashboard, Detail, Explore, Landing, MyEvents } from './Screens'
 import type { Filters, LoadState } from './Screens'
 import { Brand, ErrorState, Loading, Toasts, go, linkToEvent, timeAgo } from './ui'
@@ -17,18 +19,20 @@ import { today } from './data'
 import type { Event } from './data'
 import { configured } from './lib/supabase'
 import * as api from './lib/api'
+import * as needsApi from './lib/needsApi'
+import type { Need } from './lib/needsApi'
 import type { CertificateRow, CommunityActivity, Measurement, Post, Project, Stats, Task } from './lib/api'
 import { dueDate } from './eco/plan'
 import type { Plan } from './eco/plan'
 import './styles.css'
 
 const navItems = [
-  ['resumen', 'Resumen', House], ['eventos', 'Explorar jornadas', CalendarDays], ['mapa', 'Mapa ambiental', Map], ['proyectos', 'Proyectos', FolderKanban],
+  ['resumen', 'Resumen', House], ['eventos', 'Explorar jornadas', CalendarDays], ['mapa', 'Mapa ambiental', Map], ['necesidades', 'Necesidades', Megaphone], ['proyectos', 'Proyectos', FolderKanban],
   ['crear', 'Crear jornada', Plus], ['mis-eventos', 'Mis jornadas', Leaf], ['seguimiento', 'Seguimiento', BarChart3], ['comunidad', 'Comunidad', MessageSquare], ['admin', 'Revisión', ShieldCheck],
 ] as const
-const protectedPages = ['resumen', 'crear', 'mis-eventos', 'seguimiento', 'admin', 'avisos', 'cuenta']
+const protectedPages = ['resumen', 'crear', 'mis-eventos', 'seguimiento', 'admin', 'avisos', 'cuenta', 'reportar']
 const authPages = ['acceso', 'registro', 'recuperar']
-const titles: Record<string, string> = { evento: 'Detalle de la jornada', proyecto: 'Proyecto', indicadores: 'Indicador', verificar: 'Verificación', avisos: 'Avisos', cuenta: 'Mi cuenta' }
+const titles: Record<string, string> = { evento: 'Detalle de la jornada', proyecto: 'Proyecto', indicadores: 'Indicador', verificar: 'Verificación', avisos: 'Avisos', cuenta: 'Mi cuenta', necesidad: 'Seguimiento del reporte', reportar: 'Reportar una necesidad' }
 
 function Redirect({ to }: { to: string }) {
   useEffect(() => { go(to) }, [to])
@@ -73,12 +77,15 @@ function Shell({ page, me, noticeCount, onExit, children }: { page: string; me: 
 
 const activityLabels = { post: 'Hay una publicación nueva en Comunidad.', comment: 'Alguien comentó tu publicación.', comment_like: 'A alguien le gustó tu comentario.' }
 
-function Notices({ reminders, userId, activity, activityError }: { reminders: Event[]; userId: string; activity: CommunityActivity[] | null; activityError: boolean }) {
+type NeedNotice = { id: string; note: string; createdAt: string; title: string; folio: string }
+
+function Notices({ reminders, userId, activity, activityError, needNotices }: { reminders: Event[]; userId: string; activity: CommunityActivity[] | null; activityError: boolean; needNotices: NeedNotice[] }) {
   return <section className="notice-page">
     <div className="section-heading"><div><h1>Avisos</h1><p>Consulta tus próximas jornadas y activa los recordatorios del celular.</p></div></div>
     <div className="card panel"><h2>Próximos 7 días</h2>
       {reminders.length ? <ul className="notice-list">{reminders.map(event => <li key={event.id}><a href={linkToEvent(event)} className="icon-line"><CalendarDays size={18} /><span><strong>{event.title}</strong><small>{event.date} · {event.time} h</small></span></a></li>)}</ul> : <p className="mt-3">No tienes inscripciones para los próximos siete días.</p>}
     </div>
+    {needNotices.length > 0 && <div className="card panel mt-4"><h2>Novedades de tus reportes</h2><ul className="notice-list">{needNotices.map(item => <li key={item.id}><a className="icon-line" href={'#/necesidad/' + item.folio}><Megaphone size={18} /><span><strong>{item.title}</strong><small>{item.note} · {timeAgo(item.createdAt)}</small></span></a></li>)}</ul></div>}
     <div className="card panel mt-4"><h2>Actividad de la comunidad</h2>
       {activityError && <p className="mt-3" role="status">No se pudo cargar la actividad comunitaria.</p>}
       {!activityError && !activity && <Loading text="Cargando actividad…" />}
@@ -109,6 +116,10 @@ function App() {
   const me = auth.profile
   const [path, setPath] = useState(() => location.hash.slice(1) || '/')
   const [events, setEvents] = useState<Event[] | null>(null)
+  const [needs, setNeeds] = useState<Need[]>([])
+  const [needsState, setNeedsState] = useState<NeedsState>('loading')
+  const [verifiedProjects, setVerifiedProjects] = useState<string[]>([])
+  const [needNotices, setNeedNotices] = useState<NeedNotice[]>([])
   const [projects, setProjects] = useState<Project[]>([])
   const [tasks, setTasks] = useState<Task[]>([])
   const [stats, setStats] = useState<Stats | null>(null)
@@ -140,9 +151,11 @@ function App() {
     try {
       const [list, summary, projectList, openTasks] = await Promise.all([api.loadEvents(), api.loadStats(), api.loadProjects(), api.loadOpenTasks()])
       setEvents(list); setStats(summary); setProjects(projectList); setTasks(openTasks); setLoad('ok')
+      needsApi.loadNeeds(me?.id).then(found => { setNeeds(found); setNeedsState('ok') }).catch(() => setNeedsState('error'))
+      api.loadBreakdown().then(rows => setVerifiedProjects(Array.from(new Set(rows.map(row => row.projectId))))).catch(() => undefined)
     } catch (error) { setLoad(previous => events === null || previous !== 'ok' ? 'error' : previous); notify(error instanceof Error ? error.message : 'No se pudieron cargar los datos.', 'error') }
-  }, [notify]) // eslint-disable-line react-hooks/exhaustive-deps
-  const retry = useCallback(() => { setLoad('loading'); void refresh() }, [refresh])
+  }, [notify, me?.id]) // eslint-disable-line react-hooks/exhaustive-deps
+  const retry = useCallback(() => { setLoad('loading'); setNeedsState('loading'); void refresh() }, [refresh])
   const refreshLists = useCallback(async (userId?: string) => {
     if (!userId) { setLists({ enrolled: [], favorites: [] }); return }
     try { setLists(await api.loadMyLists(userId)) } catch (error) { notify(error instanceof Error ? error.message : 'No se pudieron cargar tus inscripciones.', 'error') }
@@ -158,11 +171,11 @@ function App() {
     }
   }, [me?.id, id, path, notify])
   const refreshExtras = useCallback(async () => {
-    if (!me) { setReturned([]); setCertificates([]); setAdminPending(0); return }
+    if (!me) { setReturned([]); setCertificates([]); setAdminPending(0); setNeedNotices([]); return }
     try {
       if (api.isOrg(me)) setReturned(await api.loadReturnedMeasurements())
       else if (api.isAdmin(me)) { const queue = await api.loadAdminQueue(); setAdminPending(queue.orgs.length + queue.measurements.length) }
-      else setCertificates(await api.loadMyCertificates(me.id))
+      else { setCertificates(await api.loadMyCertificates(me.id)); setNeedNotices(await needsApi.loadMyNeedUpdates(me.id)) }
     } catch { /* paneles opcionales: no bloquean la app */ }
   }, [me])
 
@@ -215,10 +228,11 @@ function App() {
     return published.filter(event => lists.enrolled.includes(event.id) && event.status === 'Activo' && event.date >= today() && event.date <= limit)
   }, [published, lists.enrolled])
 
+  const needsToReview = needs.filter(need => need.status === 'pendiente' || need.status === 'resultado' || (!need.coordinatorId && need.offers.some(offer => offer.mode === 'coordinar' && offer.status === 'propuesta'))).length
   const withToasts = (view: ReactNode) => <>{view}<Toasts items={toasts} dismiss={dismiss} /></>
 
   if (auth.recovery) return withToasts(<AuthScreen mode="reset" next="" creating={false} />)
-  if (!page || page === 'inicio') return withToasts(<Landing events={upcoming} stats={stats} state={load} retry={retry} signedIn={Boolean(me)} canCreate={canCreate} />)
+  if (!page || page === 'inicio') return withToasts(<Landing events={upcoming} needs={needs} stats={stats} state={load === 'ok' ? needsState : load} retry={retry} signedIn={Boolean(me)} canCreate={canCreate} />)
 
   if (authPages.includes(page)) {
     if (me) {
@@ -234,7 +248,7 @@ function App() {
     if (!me) return <Redirect to={page === 'crear' ? '/acceso/crear' : '/acceso'} />
   }
 
-  const dataPages = ['avisos', 'resumen', 'eventos', 'mapa', 'mis-eventos', 'seguimiento', 'evento', 'crear', 'proyectos', 'proyecto']
+  const dataPages = ['necesidades', 'necesidad', 'reportar', 'avisos', 'resumen', 'eventos', 'mapa', 'mis-eventos', 'seguimiento', 'evento', 'crear', 'proyectos', 'proyecto']
   const loadingData = events === null && load !== 'error'
   const event = (events ?? []).find(item => item.id === id)
   async function signOut() {
@@ -247,11 +261,14 @@ function App() {
   if (dataPages.includes(page) && load === 'error' && events === null) view = <ErrorState text="No pudimos cargar los datos. Revisa tu conexión e inténtalo de nuevo." retry={retry} />
   else if (dataPages.includes(page) && loadingData) view = <Loading text="Cargando…" />
   else switch (page) {
-    case 'avisos': view = me && <Notices reminders={reminders} userId={me.id} activity={activity} activityError={activityError} />; break
+    case 'avisos': view = me && <Notices reminders={reminders} userId={me.id} activity={activity} activityError={activityError} needNotices={needNotices} />; break
+    case 'necesidades': view = <NeedsBoard needs={needs} events={published} me={me} state={needsState} retry={retry} />; break
+    case 'necesidad': view = <NeedPage key={id} folio={id ?? ''} me={me} events={events ?? []} notify={notify} reload={refresh} />; break
+    case 'reportar': { const [la, lo] = (id ?? '').split(',').map(Number); view = me && <ReportNeed key={id ?? 'nuevo'} me={me} needs={needs} start={Number.isFinite(la) && Number.isFinite(lo) && id ? { lat: la, lng: lo } : undefined} notify={notify} onCreated={refresh} />; break }
     case 'cuenta': view = me && <Account me={me} canCreate={canCreate} onExit={signOut} />; break
-    case 'resumen': view = me && <Dashboard me={me} mine={mine} published={published} projects={projects} tasks={tasks} returned={returned} certificates={certificates} adminPending={adminPending} />; break
+    case 'resumen': view = me && <Dashboard me={me} mine={mine} published={published} projects={projects} tasks={tasks} returned={returned} certificates={certificates} adminPending={adminPending + needsToReview} needs={needs} />; break
     case 'eventos':
-    case 'mapa': view = <Explore key={page} events={published} projects={projects} map={page === 'mapa'} filters={filters} setFilters={setFilters} enrolled={lists.enrolled} />; break
+    case 'mapa': view = <Explore key={page} events={published} projects={projects} needs={needs} verifiedProjects={verifiedProjects} map={page === 'mapa'} filters={filters} setFilters={setFilters} enrolled={lists.enrolled} />; break
     case 'proyectos': view = <ProjectsList projects={projects} events={published} me={me} state={load} retry={retry} />; break
     case 'proyecto': {
       if (id === 'nuevo') { view = canCreate ? <CreateProject me={me!} notify={notify} onCreated={refresh} /> : forbidden('Solo empresas e instituciones pueden crear proyectos'); break }
@@ -285,7 +302,7 @@ function App() {
       try { await api.deleteEvent(item.id); await refresh(); notify('Borrador eliminado.') } catch (error) { problem(error) }
     }} />; break
     case 'comunidad': view = <Community key={path} targetPost={id} targetComment={subpage} posts={communityFeed?.path === path ? communityFeed.posts : null} me={me} stats={stats} projects={projects} reload={refreshPosts} notify={notify} />; break
-    case 'admin': view = api.isAdmin(me) ? <AdminPanel notify={notify} onChanged={() => { void refresh(); void refreshExtras() }} /> : forbidden('Esta sección es solo para administradores'); break
+    case 'admin': view = api.isAdmin(me) ? <AdminPanel notify={notify} needs={needs} onChanged={() => { void refresh(); void refreshExtras() }} /> : forbidden('Esta sección es solo para administradores'); break
     case 'indicadores': view = <IndicatorPage keyName={id ?? ''} stats={stats} />; break
     case 'verificar': view = <VerifyCertificate folio={id ?? ''} />; break
     case 'evento': if (event) {
