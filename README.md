@@ -1,4 +1,4 @@
-﻿# Yoltlalli
+# Yoltlalli
 
 Plataforma para descubrir, organizar y dar seguimiento a acciones ambientales en Hidalgo. React + TypeScript + Tailwind + Vite, con Supabase (auth, base de datos y storage) y mapas Leaflet/OpenStreetMap limitados al estado de Hidalgo.
 
@@ -11,3 +11,35 @@ Plataforma para descubrir, organizar y dar seguimiento a acciones ambientales en
 Para desarrollo, en Supabase › Authentication › Providers › Email puedes desactivar «Confirm email» y registrarte sin verificar el correo. Añade la URL de la app (p. ej. `http://localhost:5173`) en Authentication › URL Configuration para los enlaces de recuperación.
 
 `npm run build` comprueba los tipos y genera `dist/`.
+
+## PWA y recordatorios en el celular
+
+La instalación y el service worker se habilitan en la versión de producción. Prueba la versión local con `npm run build` y `npm run preview`. Para probar desde el celular, sirve `dist/` por HTTPS. En Android puedes instalar desde el botón de la portada o el menú del navegador. En iPhone o iPad con iOS o iPadOS 16.4 o posterior, abre el sitio en Safari, toca **Compartir → Agregar a pantalla de inicio** y abre Yoltlalli desde su icono.
+
+El aviso sin conexión se muestra después de la primera visita. Las consultas a Supabase y los mapas requieren internet. La campana permite activar los recordatorios para cada dispositivo después de iniciar sesión. Al cerrar sesión desde la app se desactiva el recordatorio en ese dispositivo.
+
+### Configurar el envío push
+
+1. Aplica `supabase/migrations/004_push_reminders.sql` en el proyecto donde ya aplicaste la migración inicial.
+2. Genera un par VAPID con `npx web-push@3.6.7 generate-vapid-keys`. Pon la clave pública en `VITE_WEB_PUSH_PUBLIC_KEY` en el entorno de compilación y vuelve a compilar el frontend.
+3. En los secretos de Edge Functions de Supabase define `WEB_PUSH_PUBLIC_KEY` con la misma clave, `WEB_PUSH_PRIVATE_KEY` con la clave privada, `WEB_PUSH_SUBJECT` con un correo de contacto en formato `mailto:correo@dominio.mx` y `PUSH_CRON_SECRET` con un valor aleatorio largo. Conserva los valores privados en Supabase y en Vault.
+4. Despliega la función en el proyecto vinculado con `supabase functions deploy send-event-reminders --no-verify-jwt`. Esta función autentica las llamadas con el secreto del programador.
+5. Habilita `pg_cron` y `pg_net`. Guarda la URL base del proyecto y el mismo valor de `PUSH_CRON_SECRET` en Supabase Vault como `yoltlalli_project_url` y `yoltlalli_push_cron_secret`. Programa un trabajo SQL como este.
+
+```sql
+select cron.schedule('yoltlalli-event-reminders', '*/10 * * * *', $job$
+  select net.http_post(
+    url := (select decrypted_secret from vault.decrypted_secrets where name = 'yoltlalli_project_url')
+      || '/functions/v1/send-event-reminders',
+    headers := jsonb_build_object(
+      'Content-Type', 'application/json',
+      'x-push-cron-secret', (select decrypted_secret from vault.decrypted_secrets where name = 'yoltlalli_push_cron_secret')
+    ),
+    body := '{}'::jsonb
+  );
+$job$);
+```
+
+Para verificar el flujo completo, activa los recordatorios desde la campana en un celular y regístrate a un evento activo que empiece en las próximas 24 horas. Cierra la app, espera la ejecución de Cron y abre la notificación para comprobar que lleva al evento. Revisa también que una segunda ejecución omita una entrega que ya quedó marcada como enviada. El horario se calcula en `America/Mexico_City`.
+
+Ejecuta `npm test` con Node 22.18 o posterior para probar el manejo sin conexión y los enlaces de notificación sin depender de Supabase.

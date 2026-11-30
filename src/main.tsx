@@ -1,3 +1,5 @@
+import { PushSettings } from './PushSettings'
+import { disablePush, pushConfigured, registerWorker } from './lib/push'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
@@ -40,7 +42,7 @@ function Shell({ page, me, reminders, onExit, children }: { page: string; me: Pr
       <div className="header-actions">{me ? <span className="profile-label">{me.role}</span> : <><a className="login-link" href="#/acceso">Iniciar sesión</a><a className="button outline" href="#/registro">Registrarme</a></>}
         {me && <button className="button outline bell" aria-label={'Notificaciones' + (reminders.length ? ` (${reminders.length})` : '')} aria-expanded={notifications} onClick={() => setNotifications(!notifications)}><Bell size={18} />{reminders.length > 0 && <i className="bell-dot" />}</button>}
         {(canCreate || !me) && <a className="button primary header-create" href={create}><Plus size={17} />Crear evento</a>}
-        {notifications && <div className="card notification" role="status">{reminders.length ? <><strong>Próximos 7 días</strong>{reminders.map(item => <a key={item.id} href={linkToEvent(item)} onClick={() => setNotifications(false)}>{item.title} · {item.date}</a>)}</> : 'No tienes notificaciones nuevas.'}</div>}</div></header>
+        {notifications && <div className="card notification" aria-label="Notificaciones">{reminders.length ? <><strong>Próximos 7 días</strong>{reminders.map(item => <a key={item.id} href={linkToEvent(item)} onClick={() => setNotifications(false)}>{item.title} · {item.date}</a>)}</> : 'No tienes notificaciones nuevas.'}{me && <PushSettings key={me.id} userId={me.id} />}</div>}</div></header>
       <main className="app-content">{children}</main></div>
   </div>
 }
@@ -167,10 +169,12 @@ function App() {
   }
   if (page === 'evento' && !event && !loadingData) view = <div className="card panel"><h1>Evento no encontrado</h1><p className="my-3">Puede que se haya eliminado o que aún no esté publicado.</p><a className="button outline" href="#/eventos">Explorar eventos</a></div>
 
-  return <><Shell page={page} me={me} reminders={reminders} onExit={async () => { await auth.signOut(); go('/') }}>
+  return <><Shell page={page} me={me} reminders={reminders} onExit={async () => { if (me && pushConfigured) await disablePush(me.id).catch(problem); await auth.signOut(); go('/') }}>
     {!configured && <p className="notice error" role="alert">Falta configurar Supabase: define NEXT_PUBLIC_SUPABASE_URL y NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY en el archivo .env.</p>}
     {view}
   </Shell><Toasts items={toasts} dismiss={dismiss} /></>
 }
+
+void registerWorker()?.catch(error => console.warn('No se pudo registrar la PWA.', error))
 
 createRoot(document.getElementById('root')!).render(<AuthProvider><App /></AuthProvider>)

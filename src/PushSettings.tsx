@@ -1,0 +1,37 @@
+﻿import { useEffect, useState } from 'react'
+import { canUsePush, disablePush, enablePush, pushConfigured, pushEnabled } from './lib/push'
+
+export function PushSettings({ userId }: { userId: string }) {
+  const [enabled, setEnabled] = useState(false)
+  const [busy, setBusy] = useState(true)
+  const [message, setMessage] = useState('')
+  const available = canUsePush() && pushConfigured
+
+  useEffect(() => {
+    let current = true
+    pushEnabled(userId).then(value => { if (current) setEnabled(value) })
+      .catch(() => { if (current) setMessage('No se pudo consultar el estado de las notificaciones.') })
+      .finally(() => { if (current) setBusy(false) })
+    return () => { current = false }
+  }, [userId])
+
+  async function toggle() {
+    setBusy(true)
+    setMessage('')
+    try {
+      if (enabled) await disablePush(userId)
+      else await enablePush(userId)
+      setEnabled(!enabled)
+      setMessage(enabled ? 'Recordatorios desactivados.' : 'Te avisaremos hasta 24 horas antes de los eventos en los que te inscribas.')
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : 'No se pudo actualizar la suscripción.')
+    } finally { setBusy(false) }
+  }
+
+  return <section className="push-settings">
+    <strong>Recordatorios en este dispositivo</strong>
+    {available ? <button type="button" className="button outline" disabled={busy} onClick={toggle}>{busy ? 'Un momento…' : enabled ? 'Desactivar recordatorios' : 'Activar recordatorios'}</button> :
+      <p>{pushConfigured ? 'En iPhone o iPad, agrega Yoltlalli a la pantalla de inicio y ábrela desde su icono.' : 'Los recordatorios push aún no están configurados.'}</p>}
+    {message && <p role="status">{message}</p>}
+  </section>
+}

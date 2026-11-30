@@ -1,4 +1,4 @@
-import ring from './hidalgo-ring.json'
+import ring from './hidalgo-ring.json' with { type: 'json' }
 
 // Contorno real del estado de Hidalgo (OpenStreetMap, relación 1376490), como pares [lng, lat].
 export const HIDALGO_RING = ring as [number, number][]
