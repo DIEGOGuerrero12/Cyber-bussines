@@ -1,15 +1,17 @@
-import { useEffect, useMemo, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import { ArrowLeft, ArrowRight, BarChart3, CalendarDays, Check, Eye, Heart, Leaf, Map, MapPin, MessageSquare, Navigation, Plus, Search, Sprout, Trash2, Users } from 'lucide-react'
 import { categories, dateParts, photo, today } from './data'
 import type { Event } from './data'
-import { MapView } from './MapView'
 import { inHidalgo, municipalities, searchPlaces, streetViewUrl } from './lib/hidalgo'
 import type { Place } from './lib/hidalgo'
 import * as api from './lib/api'
 import type { EventInput, LogEntry, Post, Profile, Stats } from './lib/api'
 import { Brand, Category, EventCard, Loading, Metrics, go, linkToEvent, timeAgo } from './ui'
 
+// Leaflet se carga bajo demanda: solo las pantallas con mapa lo descargan.
+const LazyMap = lazy(() => import('./MapView').then(module => ({ default: module.MapView })))
+const MapView = (props: React.ComponentProps<typeof LazyMap>) => <Suspense fallback={<div className={'leaflet-host ' + (props.className ?? '')}><Loading text="Cargando mapa…" /></div>}><LazyMap {...props} /></Suspense>
 type Notify = (text: string, kind?: 'ok' | 'error') => void
 const num = (value: number) => value.toLocaleString('es-MX')
 const failure = (problem: unknown) => problem instanceof Error ? problem.message : 'Ocurrió un error inesperado.'
@@ -55,7 +57,7 @@ export function Explore({ events, map }: { events: Event[]; map: boolean }) {
   const [status, setStatus] = useState('')
   const [selected, setSelected] = useState('')
   const normalize = (text: string) => text.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase()
-  const filtered = events.filter(event => normalize(event.title + ' ' + event.town + ' ' + (event.location ?? '')).includes(normalize(query.trim())) && (!town || town === event.town) && (!category || category === event.category) && (!month || month === event.date.slice(0, 7)) && (!status || status === event.status))
+  const filtered = events.filter(event => normalize(event.title + ' ' + event.town + ' ' + (event.location ?? '')).includes(normalize(query.trim())) && (!town || town === event.town) && (!category || category === event.category) && (!month || month === event.date.slice(0, 7)) && (!status || status === event.status) && (!map || event.status === 'Activo'))
   const current = filtered.find(event => event.id === selected)
   const towns = Array.from(new Set(events.map(event => event.town))).sort()
   const months = Array.from(new Set(events.map(event => event.date.slice(0, 7)).filter(Boolean))).sort()

@@ -45,9 +45,14 @@ export async function loadProfile(id: string): Promise<Profile | null> {
 }
 
 export async function loadEvents(): Promise<Event[]> {
-  const { data, error } = await supabase.from('events').select('*, enrollments(count)').order('event_date', { ascending: true, nullsFirst: false })
-  fail(error)
-  return (data as EventRow[]).map(toEvent)
+  const [events, counts] = await Promise.all([
+    supabase.from('events').select('*').order('event_date', { ascending: true, nullsFirst: false }),
+    supabase.rpc('event_joined_counts'),
+  ])
+  fail(events.error)
+  // Conteo total desde la base (no depende de qué inscripciones puede ver cada cuenta).
+  const joined = new Map<string, number>(((counts.data ?? []) as { event_id: string; joined: number }[]).map(row => [row.event_id, Number(row.joined)]))
+  return (events.data as EventRow[]).map(row => toEvent({ ...row, enrollments: [{ count: joined.get(row.id) ?? 0 }] }))
 }
 
 export type EventInput = Pick<Event, 'title' | 'category' | 'town' | 'date' | 'time' | 'capacity' | 'status' | 'lat' | 'lng'> & Partial<Pick<Event, 'organization' | 'description' | 'goal' | 'materials' | 'location' | 'image'>>
@@ -110,7 +115,7 @@ export async function addLog(eventId: string, authorId: string, note: string) {
 
 export async function loadPosts(userId?: string): Promise<Post[]> {
   const { data, error } = await supabase.from('posts')
-    .select('id, author_id, body, created_at, profiles(full_name, role, organization), post_likes(user_id), post_comments(id, author_id, body, created_at, profiles(full_name))')
+    .select('id, author_id, body, created_at, profiles!posts_author_id_fkey(full_name, role, organization), post_likes(user_id), post_comments(id, author_id, body, created_at, profiles!post_comments_author_id_fkey(full_name))')
     .order('created_at', { ascending: false }).limit(50)
   fail(error)
   return (data ?? []).map((row: any) => ({
