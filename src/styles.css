@@ -176,6 +176,13 @@
   .bell { @apply px-2.5; }
   .app-content { @apply mx-auto max-w-[1320px] px-4 py-7 lg:px-8 xl:px-10; }
   .dashboard-grid { @apply grid gap-5 xl:grid-cols-[2fr_1fr]; }
+  .achievement-grid { @apply grid gap-4; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); }
+  .achievement { @apply flex items-start gap-3 rounded-xl border border-mist bg-white p-4; }
+  .achievement > div { @apply grid min-w-0 flex-1 gap-1; }
+  .achievement p, .achievement small { @apply text-sm; }
+  .achievement progress { @apply h-2 w-full overflow-hidden rounded-full accent-leaf; }
+  .achievement.done { @apply border-leaf bg-[#EEF5EA]; }
+  .achievement.locked .tile-icon { filter: grayscale(1); }
   .compact { @apply flex min-w-0 items-center gap-3 p-3; }
   .compact:hover, .event-row:hover { @apply border-[#9AAE92]; }
   .compact img { @apply h-16 w-20 shrink-0 rounded-lg object-cover; }

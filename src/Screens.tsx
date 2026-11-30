@@ -1,7 +1,8 @@
 import { InstallApp } from './InstallApp'
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
 import type { FormEvent } from 'react'
-import { AlertTriangle, ArrowLeft, ArrowRight, Award, BarChart3, CalendarDays, Check, Eye, Heart, Leaf, Map as MapIcon, MapPin, Megaphone, MessageSquare, Navigation, Plus, Search, ShieldCheck, Sprout, Trash2, Users } from 'lucide-react'
+import { AlertTriangle, ArrowLeft, ArrowRight, Award, BarChart3, CalendarDays, Check, Eye, Heart, Leaf, Lock, Map as MapIcon, MapPin, Megaphone, MessageSquare, Navigation, Plus, Search, ShieldCheck, Sprout, Trash2, Trophy, Users } from 'lucide-react'
+import type { LucideIcon } from 'lucide-react'
 import { activities, categories, dateParts, isMaintenance, isThisWeekend, longDate, photo, schedule, spotsLeft, supportTypes, today } from './data'
 import type { Event } from './data'
 import { MapView } from './lazyMap'
@@ -101,6 +102,7 @@ export function Dashboard({ hours, me, mine, published, projects, tasks, returne
       <ul className="plain"><li><MapPin size={15} className="inline" /> Punto de encuentro: {next.location || next.town}</li>{next.materials && <li>Lleva: {next.materials.replace(/\n/g, ', ')}</li>}{next.instructions && <li>Indicaciones: {next.instructions}</li>}</ul>
       <div className="flex flex-wrap gap-2 mt-3"><a className="button primary" href={linkToEvent(next)}>Ver indicaciones</a><a className="button outline" href={linkToEvent(next)}>Cancelar mi lugar</a></div></> : <><h2>Aún no tienes jornadas</h2><p className="my-2">Elige una jornada y apártate un lugar.</p><a className="button primary" href="#/eventos">Explorar jornadas</a></>}</section>
     <section className="card panel mt-6"><div className="section-heading"><div><span className="eyebrow">Tus reportes</span><h2>Qué pasó con lo que reportaste</h2></div><a className="button primary" href="#/reportar"><Megaphone size={16} />Reportar una necesidad</a></div><div className="grid gap-2">{needs.filter(need => need.reporterId === me.id).map(need => <a key={need.id} className="pending-row" href={'#/necesidad/' + need.folio}><StatusPill status={need.status} /><span>{need.title} · folio {need.folio}</span></a>)}{!needs.some(need => need.reporterId === me.id) && <p className="muted">Aún no has reportado nada. Si ves un problema en tu colonia, cuéntalo.</p>}</div></section>
+    <Achievements mine={mine} certificates={certificates} />
     <div className="dashboard-grid mt-6"><section className="card panel"><h2>Oportunidades de mantenimiento</h2><div className="grid gap-3 mt-3">{opportunities.map(e => <EventCard key={e.id} event={e} compact />)}
       {openTasks.map(t => <a className="pending-row" key={t.id} href={'#/proyecto/' + t.projectId}><span className="badge">{t.kind}</span><span>{t.title} · {titleOf(t.projectId)}</span></a>)}
       {!opportunities.length && !openTasks.length && <p className="muted">No hay necesidades de mantenimiento abiertas por ahora.</p>}</div></section>
@@ -488,4 +490,37 @@ export function Community({ posts, me, stats, projects, reload, notify, targetPo
     {posts && !shown.length && <p className="card panel">{targetPost ? 'Esta publicación ya no está disponible.' : posts.length ? 'No hay publicaciones con ese filtro.' : 'Aún no hay publicaciones. Haz una pregunta, propón una jornada o pide apoyo.'}</p>}
   </div><aside className="grid gap-4 content-start"><section className="soft-tile panel"><Users size={20} /><h2>{stats ? num(stats.people) : '—'} {stats?.people === 1 ? 'persona' : 'personas'}</h2><p>Se han inscrito a jornadas ambientales en Hidalgo.</p></section>
     <section className="card panel"><h2>¿Para qué sirve?</h2><ul className="plain mt-2"><li><strong>Pregunta:</strong> pide consejo a la comunidad.</li><li><strong>Propuesta:</strong> una organización puede convertirla en borrador de jornada.</li><li><strong>Apoyo:</strong> se cierra cuando alguien atiende la necesidad.</li></ul><small className="muted">{projects.length} proyectos en la plataforma.</small></section></aside></div>
+}
+
+type Achievement = { id: string; title: string; text: string; icon: LucideIcon; value: number; goal: number }
+
+function achievementsFor(mine: Event[], certificates: CertificateRow[]): Achievement[] {
+  const finished = new Set(certificates.map(certificate => certificate.eventId)).size
+  const towns = new Set(mine.map(event => event.town).filter(Boolean)).size
+  const kinds = new Set(mine.map(event => event.activity).filter(Boolean)).size
+  return [
+    { id: 'primero', title: 'Primer paso', text: 'Inscríbete a tu primera jornada.', icon: Sprout, value: mine.length, goal: 1 },
+    { id: 'constante', title: 'Constante', text: 'Inscríbete a 3 jornadas.', icon: CalendarDays, value: mine.length, goal: 3 },
+    { id: 'comprometido', title: 'Voluntariado comprometido', text: 'Confirma tu asistencia a 5 jornadas.', icon: Check, value: finished, goal: 5 },
+    { id: 'explorador', title: 'Explorador', text: 'Inscríbete a jornadas de 3 municipios.', icon: MapIcon, value: towns, goal: 3 },
+    { id: 'versatil', title: 'Versátil', text: 'Inscríbete a 3 tipos de actividad distintos.', icon: Leaf, value: kinds, goal: 3 },
+    { id: 'guardian', title: 'Guardián de Hidalgo', text: 'Inscríbete a 10 jornadas.', icon: Trophy, value: mine.length, goal: 10 },
+  ]
+}
+
+function Achievements({ mine, certificates }: { mine: Event[]; certificates: CertificateRow[] }) {
+  const list = achievementsFor(mine, certificates)
+  const unlocked = list.filter(item => item.value >= item.goal).length
+  return <section className="card panel mt-6" aria-labelledby="logros-titulo">
+    <div className="section-heading"><div><span className="eyebrow">Tu trayectoria</span><h2 id="logros-titulo">Logros</h2></div><span className="badge">{unlocked} de {list.length}</span></div>
+    <div className="achievement-grid">{list.map(({ id, title, text, icon: Icon, value, goal }) => {
+      const done = value >= goal
+      return <article key={id} className={'achievement ' + (done ? 'done' : 'locked')}>
+        <span className="tile-icon">{done ? <Icon size={20} aria-hidden="true" /> : <Lock size={18} aria-hidden="true" />}</span>
+        <div><strong>{title}</strong><p>{text}</p>
+          <progress aria-label={'Progreso de ' + title} max={goal} value={Math.min(value, goal)} />
+          <small>{done ? '¡Conseguido!' : `${value} de ${goal}`}</small></div>
+      </article>
+    })}</div>
+  </section>
 }
