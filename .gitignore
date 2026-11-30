@@ -1,10 +1,7 @@
 *.pyc
 __pycache__/
 .venv/
-<<<<<<< HEAD
 node_modules/
 dist/
-=======
 .env
 .env.local
->>>>>>> 49fca0f51919e776ed2d6fd8a61540e2e830df17

@@ -1,16 +1,13 @@
 ﻿# Yoltlalli
 
-Interfaz de una plataforma para descubrir, organizar y dar seguimiento a acciones ambientales en Hidalgo. Está construida con React, TypeScript, Tailwind CSS y Vite.
+Plataforma para descubrir, organizar y dar seguimiento a acciones ambientales en Hidalgo. React + TypeScript + Tailwind + Vite, con Supabase (auth, base de datos y storage) y mapas Leaflet/OpenStreetMap limitados al estado de Hidalgo.
 
-## Desarrollo local
+## Puesta en marcha
 
-```sh
-npm install
-npm run dev
-```
+1. Crea `.env` con `NEXT_PUBLIC_SUPABASE_URL` y `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`.
+2. En Supabase › SQL Editor ejecuta `supabase/migrations/001_yoltlalli_schema.sql` (tablas, RLS, bucket `event-images` y 3 eventos de ejemplo).
+3. `npm install` y `npm run dev`.
 
-Vite muestra en la terminal la dirección para abrir la aplicación. Para comprobar los tipos y generar el sitio estático en `dist/`, ejecuta `npm run build`.
+Para desarrollo, en Supabase › Authentication › Providers › Email puedes desactivar «Confirm email» y registrarte sin verificar el correo. Añade la URL de la app (p. ej. `http://localhost:5173`) en Authentication › URL Configuration para los enlaces de recuperación.
 
-## Modo de demostración
-
-Explora los eventos y el mapa desde la portada. En **Iniciar sesión**, elige Ciudadano, Empresa o Institución. Los perfiles Empresa e Institución pueden crear eventos y guardar borradores. Las inscripciones, favoritos, eventos y publicaciones de prueba se guardan en el navegador. El acceso simula perfiles y el mapa muestra ubicaciones ilustrativas.
+`npm run build` comprueba los tipos y genera `dist/`.

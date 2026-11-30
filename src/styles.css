@@ -100,6 +100,7 @@
   .access-main { @apply grid place-items-center px-5 py-12; }
   .access-form { @apply w-full max-w-[28rem]; }
   .back-home { @apply mt-6 flex justify-center text-sm text-pine; }
+  .lead { @apply mb-6 mt-1; }
   .app-shell { @apply min-h-screen; }
   .app-main { @apply min-w-0 lg:ml-[14.25rem]; }
   .sidebar { @apply fixed inset-y-0 left-0 z-30 hidden w-[14.25rem] flex-col bg-forest p-4 text-white lg:flex; }
@@ -138,12 +139,9 @@
   .search input { @apply border-0 bg-transparent; }
   .results { @apply my-5 text-sm font-semibold; }
   .map-layout { @apply grid items-start gap-5 xl:grid-cols-[340px_1fr]; }
-  .map-board { @apply relative isolate min-h-[475px] overflow-hidden rounded-2xl bg-[#dce9da] xl:min-h-[650px]; background-image: linear-gradient(#ffffff57 1px,transparent 1px),linear-gradient(90deg,#ffffff57 1px,transparent 1px); background-size: 30px 30px; }
-  .map-shape { @apply absolute inset-[19%_12%_21%] bg-[#7aa789]/50; border: 4px solid #80aa90; border-radius: 48% 24% 39% 29% / 30% 36% 53% 35%; transform: rotate(-9deg); }
-  .map-label { @apply absolute left-4 top-4 rounded-lg bg-white/85 px-3 py-2 text-xs font-semibold; }
-  .map-pin { @apply absolute grid size-11 place-items-center rounded-full border-[3px] border-white bg-pine text-white shadow-md; transform: translate(-50%,-50%); }
-  .map-pin[aria-pressed=true] { @apply bg-[#8c572f]; }
-  .map-popup { @apply absolute bottom-4 right-4 p-2 shadow-md; width: min(18rem, calc(100% - 2rem)); }
+  .map-board { @apply relative isolate min-h-[475px] overflow-hidden rounded-2xl bg-[#dce9da] xl:min-h-[650px]; }
+  .map-wrap { @apply relative; }
+  .map-popup { @apply absolute bottom-4 right-4 p-2 shadow-md; z-index: 1000; width: min(20rem, calc(100% - 2rem)); }
   .map-popup .compact { @apply border-0; }
   .wizard { @apply mx-auto max-w-[920px]; }
   .steps { @apply mb-5 grid grid-cols-2 overflow-hidden sm:grid-cols-4; }
@@ -180,7 +178,8 @@
   .share { @apply mt-5 grid gap-2 border-t border-[#dce5da] pt-4; }
   .share strong { @apply text-sm; }
   #impacto-evento { scroll-margin-top: 5rem; }
-  .location-board { @apply grid min-h-40 place-items-center; }
+  .location-board { min-height: 320px; }
+  .map-board.picker { min-height: 340px; }
   .evidence-photo { @apply max-h-60 w-full rounded-xl object-cover; }
   .community-layout { @apply mx-auto grid max-w-[1060px] gap-5 xl:grid-cols-[1fr_265px]; }
   .composer { @apply flex flex-wrap items-center gap-3; }
@@ -189,6 +188,65 @@
   .post small { @apply block; }
   .post-actions { @apply mt-4 flex flex-wrap gap-5 border-t border-[#dce5da] pt-3 text-sm; }
   .topics { @apply mt-4 grid gap-3 text-sm font-semibold text-pine; overflow-wrap: anywhere; }
+  /* ── Acceso ── */
+  .auth-form { @apply grid gap-4; }
+  .field { @apply grid gap-1.5; }
+  .field > label { @apply text-sm font-semibold; color: #2d4d40; }
+  .field small { @apply text-xs; }
+  .password { @apply relative; }
+  .password input { padding-right: 2.75rem; }
+  .password button { @apply absolute right-1 top-1/2 grid size-9 -translate-y-1/2 place-items-center rounded-lg text-pine hover:bg-mist; }
+  .auth-row { @apply flex flex-wrap items-center justify-between gap-2 text-sm; }
+  .auth-row a, .switch a, .link { @apply font-semibold text-pine; text-decoration: underline; text-underline-offset: 3px; }
+  .check { @apply inline-flex items-center gap-2; }
+  .check input { width: 1.05rem; height: 1.05rem; padding: 0; accent-color: #1b593f; }
+  .switch { @apply mt-5 text-center text-sm; }
+  .role-picker { @apply grid gap-2 sm:grid-cols-3; }
+  .role-card { @apply grid gap-1 rounded-xl border bg-white p-3 text-left; border-color: #d6e0d5; color: #17382e; }
+  .role-card small { @apply text-xs leading-snug; }
+  .role-card.on { @apply border-pine bg-mist; box-shadow: 0 0 0 1px #1b593f; }
+  .done-card { @apply grid gap-3 p-6; }
+  .notice.error { background: #fbe9e7; color: #8a2c1f; }
+  .link { @apply cursor-pointer; }
+  .scrim { @apply fixed inset-0 z-20 bg-black/40 lg:hidden; }
+  .bell { @apply relative; }
+  .bell-dot { @apply absolute right-1.5 top-1.5 size-2 rounded-full; background: #c2410c; }
+  .notification { @apply grid gap-2; z-index: 40; }
+  .notification a { @apply text-sm font-semibold text-pine; }
+  .icon-btn { @apply grid size-9 shrink-0 place-items-center rounded-lg text-[#8a2c1f] hover:bg-[#fbe9e7]; }
+  .danger { color: #8a2c1f; }
+
+  /* ── Estados ── */
+  .toasts { @apply fixed bottom-4 right-4 z-[2000] grid gap-2; width: min(24rem, calc(100% - 2rem)); }
+  .toast { @apply flex items-start justify-between gap-3 rounded-xl px-4 py-3 text-sm font-medium text-white shadow-lg; background: #1b593f; }
+  .toast.error { background: #8a2c1f; }
+  .toast button { @apply text-lg leading-none; }
+  .loading { @apply flex min-h-40 items-center justify-center gap-3 text-sm; color: #546a60; }
+  .spinner { @apply size-5 rounded-full border-2 border-[#cfe0cf]; border-top-color: #1b593f; animation: spin .8s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* ── Mapa (Leaflet) ── */
+  .leaflet-host { z-index: 0; }
+  .leaflet-container { font-family: inherit; }
+  .pin { display: block; width: 34px; height: 34px; border-radius: 50% 50% 50% 0; transform: rotate(-45deg); border: 3px solid #fff; box-shadow: 0 2px 6px #0004; background: #1b593f; }
+  .pin::after { content: ""; position: absolute; inset: 9px; border-radius: 50%; background: #fff; }
+  .pin-0 { background: #1b593f; } .pin-1 { background: #21576a; } .pin-2 { background: #8c572f; }
+  .pin-on { outline: 3px solid #badf8e; outline-offset: 1px; scale: 1.15; }
+  .map-legend { @apply absolute left-3 top-3 flex flex-wrap gap-x-3 gap-y-1 px-3 py-2 text-xs font-semibold; z-index: 1000; }
+  .map-legend span { @apply inline-flex items-center gap-1.5; }
+  .dot { @apply inline-block size-2.5 rounded-full; transform: none; border: 0; box-shadow: none; }
+  .dot::after { display: none; }
+  .map-item { @apply w-full text-left; }
+  .map-item.on .compact { @apply border-pine; box-shadow: 0 0 0 1px #1b593f; }
+  .place-picker { @apply grid gap-2; }
+  .place-search { @apply flex gap-2; }
+  .place-results { @apply grid gap-1 rounded-xl border bg-white p-1 text-sm; border-color: #d6e0d5; }
+  .place-results button { @apply flex w-full items-start gap-2 rounded-lg px-3 py-2 text-left hover:bg-mist; }
+  .place-results svg { @apply mt-0.5 shrink-0 text-pine; }
+  .log-list { @apply grid gap-2; }
+  .log-list li { @apply rounded-xl bg-mist p-3; }
+  .results-form { @apply mt-5 grid gap-3 border-t pt-5; border-color: #dce5da; }
+  .results-form .fields { @apply my-0; }
 }
 
 @media (max-width: 760px) {
