@@ -13,6 +13,8 @@ type Props = {
   point?: { lat: number; lng: number } | null
   onPick?: (lat: number, lng: number) => void
   onOutside?: () => void
+  /** Marcadores del sitio del proyecto (distintos del punto de reunión). */
+  sites?: { lat: number; lng: number; title: string }[]
   className?: string
   label: string
 }
@@ -25,7 +27,12 @@ const icon = (category: string, selected: boolean) => L.divIcon({
 
 const outline = HIDALGO_RING.map(([lng, lat]) => [lat, lng] as [number, number])
 
-export function MapView({ events = [], selectedId, onSelect, point, onPick, onOutside, className = '', label }: Props) {
+const siteIcon = L.divIcon({ className: '', html: '<span class="site-pin"></span>', iconSize: [30, 30], iconAnchor: [15, 15] })
+
+const NO_EVENTS: Event[] = []
+const NO_SITES: NonNullable<Props['sites']> = []
+
+export function MapView({ events = NO_EVENTS, selectedId, onSelect, point, onPick, onOutside, sites = NO_SITES, className = '', label }: Props) {
   const host = useRef<HTMLDivElement>(null)
   const map = useRef<L.Map | null>(null)
   const layer = useRef<L.LayerGroup | null>(null)
@@ -41,8 +48,8 @@ export function MapView({ events = [], selectedId, onSelect, point, onPick, onOu
     // Todo lo que queda fuera de Hidalgo se cubre en gris: un polígono del mundo con el estado recortado.
     instance.createPane('mask').style.zIndex = '350'
     const world: [number, number][] = [[-90, -360], [-90, 360], [90, 360], [90, -360]]
-    L.polygon([world, outline], { pane: 'mask', stroke: false, fillColor: '#e4e8e2', fillOpacity: 1, fillRule: 'evenodd', interactive: false }).addTo(instance)
-    L.polygon(outline, { pane: 'mask', color: '#1b593f', weight: 2.5, fill: false, interactive: false }).addTo(instance)
+    L.polygon([world, outline], { pane: 'mask', stroke: false, fillColor: '#D1D4D3', fillOpacity: 1, fillRule: 'evenodd', interactive: false }).addTo(instance)
+    L.polygon(outline, { pane: 'mask', color: '#304F28', weight: 2.5, fill: false, interactive: false }).addTo(instance)
     instance.fitBounds(bounds, { padding: [8, 8] })
     layer.current = L.layerGroup().addTo(instance)
     instance.on('click', (e: L.LeafletMouseEvent) => {
@@ -58,12 +65,13 @@ export function MapView({ events = [], selectedId, onSelect, point, onPick, onOu
     const group = layer.current
     if (!group) return
     group.clearLayers()
+    sites.forEach(site => L.marker([site.lat, site.lng], { icon: siteIcon, title: 'Proyecto: ' + site.title, alt: 'Proyecto: ' + site.title, keyboard: false, zIndexOffset: -100 }).addTo(group))
     events.filter(event => event.lat != null && event.lng != null).forEach(event => {
       const marker = L.marker([event.lat!, event.lng!], { icon: icon(event.category, event.id === selectedId), title: event.title, keyboard: true, alt: event.title })
       marker.on('click', () => onSelect?.(event.id))
       marker.addTo(group)
     })
-  }, [events, selectedId, onSelect])
+  }, [events, selectedId, onSelect, sites])
 
   // Enfoca el evento seleccionado.
   useEffect(() => {

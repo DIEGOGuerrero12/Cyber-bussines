@@ -9,7 +9,7 @@ import { Brand } from './ui'
 
 export type AuthMode = 'login' | 'signup' | 'forgot' | 'reset'
 
-const roleInfo: Record<Role, { icon: typeof User; text: string }> = {
+const roleInfo: Record<string, { icon: typeof User; text: string }> = {
   Ciudadano: { icon: User, text: 'Participa en eventos y comparte con la comunidad.' },
   Empresa: { icon: Building2, text: 'Organiza acciones ambientales y mide su impacto.' },
   'Institución': { icon: Landmark, text: 'Convoca y da seguimiento a proyectos públicos.' },

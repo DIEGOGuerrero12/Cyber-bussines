@@ -5,7 +5,7 @@ Plataforma para descubrir, organizar y dar seguimiento a acciones ambientales en
 ## Puesta en marcha
 
 1. Crea `.env` con `NEXT_PUBLIC_SUPABASE_URL` y `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`.
-2. En Supabase › SQL Editor ejecuta `supabase/migrations/001_yoltlalli_schema.sql` (tablas, RLS, bucket `event-images` y 3 eventos de ejemplo).
+2. En Supabase › SQL Editor ejecuta, en orden, `supabase/migrations/001` a `005` (tablas, RLS, bucket `event-images`, contorno de Hidalgo, push y el modelo proyecto → jornada → medición con datos de demostración). La `004_push_reminders.sql` es opcional si no usarás recordatorios.
 3. `npm install` y `npm run dev`.
 
 Para desarrollo, en Supabase › Authentication › Providers › Email puedes desactivar «Confirm email» y registrarte sin verificar el correo. Añade la URL de la app (p. ej. `http://localhost:5173`) en Authentication › URL Configuration para los enlaces de recuperación.
@@ -43,3 +43,31 @@ $job$);
 Para verificar el flujo completo, activa los recordatorios desde la campana en un celular y regístrate a un evento activo que empiece en las próximas 24 horas. Cierra la app, espera la ejecución de Cron y abre la notificación para comprobar que lleva al evento. Revisa también que una segunda ejecución omita una entrega que ya quedó marcada como enviada. El horario se calcula en `America/Mexico_City`.
 
 Ejecuta `npm test` con Node 22.18 o posterior para probar el manejo sin conexión y los enlaces de notificación sin depender de Supabase.
+
+
+## Modelo de datos
+
+**Proyecto** (lugar y objetivo que se mantienen) → **lotes** → **jornadas** (actividad con fecha, cupo e inscritos) → **mediciones** (lo observado en una visita, con método y evidencia). Una medición nace «reportada»; solo un administrador puede dejarla «verificada», y **solo las verificadas cuentan en los indicadores públicos** (la superficie se cuenta una vez por lote y la supervivencia usa la última revisión de cada lote). Los proyectos de demostración se identifican y se excluyen.
+
+### Administrador
+Nadie puede volverse administrador desde la app. Desde el SQL Editor:
+
+```sql
+update public.profiles set role = 'admin'
+where id = (select id from auth.users where email = 'tu-correo@ejemplo.com');
+```
+
+Las cuentas nuevas de empresa o institución quedan «en verificación» hasta que un administrador las apruebe en `#/admin`.
+
+## EcoAsistente (IA)
+Las cantidades se calculan en el navegador (`src/eco/plan.ts`, con pruebas en `tests/eco.test.mjs`); la IA (Groq) solo explica el plan. La llave **no** va en el frontend: vive como secreto de una Edge Function.
+
+```sh
+supabase secrets set GROQ_API_KEY=tu_llave
+supabase functions deploy eco-asistente
+```
+
+Sin la función desplegada el asistente sigue calculando y muestra un aviso en lugar de la explicación. El catálogo de especies es un **borrador pendiente de validación técnica**.
+
+## Pruebas
+`npm test` (sin red) y, contra tu Supabase: `node --env-file=.env scripts/e2e.mjs` y `node --env-file=.env scripts/e2e-projects.mjs`.
