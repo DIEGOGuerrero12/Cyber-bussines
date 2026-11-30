@@ -107,7 +107,6 @@
   .app-shell { @apply min-h-screen; }
   .app-main { @apply min-w-0 lg:ml-[14.25rem]; }
   .sidebar { @apply fixed inset-y-0 left-0 z-30 hidden w-[14.25rem] flex-col bg-forest p-4 text-white lg:flex; }
-  .sidebar.open { @apply flex; top: 4rem; }
   .sidebar > .brand { @apply mx-2 my-2; }
   .sidebar nav { @apply mt-8 grid gap-1; }
   .sidebar nav a { @apply flex min-h-10 items-center gap-3 rounded-xl px-3 py-2 text-sm text-white/82 hover:bg-white/10; }
@@ -119,11 +118,9 @@
   .app-header { @apply sticky top-0 z-20 flex min-h-16 items-center justify-between gap-2 border-b border-[#D1D4D3] bg-white px-4 py-2 lg:px-7; }
   .app-header small, .app-header strong { @apply block; }
   .app-header strong { @apply font-semibold; }
-  .menu-button { @apply px-2 lg:hidden; }
   .header-actions { @apply relative flex items-center gap-2.5 text-sm; }
   .profile-label, .header-create { @apply hidden sm:inline-flex; }
   .bell { @apply px-2.5; }
-  .notification { @apply absolute right-0 top-[calc(100%+0.5rem)] w-64 p-4 shadow-lg; }
   .app-content { @apply mx-auto max-w-[1320px] px-4 py-7 lg:px-8 xl:px-10; }
   .dashboard-grid { @apply grid gap-5 xl:grid-cols-[2fr_1fr]; }
   .compact { @apply flex min-w-0 items-center gap-3 p-3; }
@@ -211,11 +208,8 @@
   .done-card { @apply grid gap-3 p-6; }
   .notice.error { background: #fbe9e7; color: #8a2c1f; }
   .link { @apply cursor-pointer; }
-  .scrim { @apply fixed inset-0 z-20 bg-black/40 lg:hidden; }
   .bell { @apply relative; }
   .bell-dot { @apply absolute right-1.5 top-1.5 size-2 rounded-full; background: #c2410c; }
-  .notification { @apply grid gap-2; z-index: 40; }
-  .notification a { @apply text-sm font-semibold text-pine; }
   .icon-btn { @apply grid size-9 shrink-0 place-items-center rounded-lg text-[#8a2c1f] hover:bg-[#fbe9e7]; }
   .danger { color: #8a2c1f; }
 
@@ -343,7 +337,6 @@
   .app-header { position: sticky; padding-inline: .75rem; padding-bottom: .5rem; }
   .app-header .button { min-height: 44px; }
   .app-content { padding-inline: .8rem; }
-  .sidebar.open { top: calc(4rem + env(safe-area-inset-top, 0px)); }
   .filters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); padding: .75rem; }
   .filters .search, .filters > button { grid-column: 1 / -1; min-width: 0; }
   .filters select { width: 100%; }
@@ -356,4 +349,45 @@
   .place-search > .button { flex: 1 1 auto; }
   .wizard-actions > .flex { flex: 1 1 auto; justify-content: flex-end; }
   .composer input { flex: 1 1 65%; }
+}
+
+.mobile-tabs { display: none; }
+.notice-page { max-width: 46rem; margin-inline: auto; }
+.notice-list, .account-links { display: grid; gap: .65rem; margin-top: 1rem; }
+.notice-list a { width: 100%; padding: .75rem; border-radius: .6rem; background: #eaf2e5; }
+.notice-list small { display: block; }
+.account-links a, .account-links button { justify-content: flex-start; white-space: normal; }
+
+@media (max-width: 1023px) {
+  .desktop-bell { display: none; }
+  .app-shell { --mobile-tabs-height: 4.25rem; padding-bottom: calc(var(--mobile-tabs-height) + env(safe-area-inset-bottom, 0px)); }
+  .mobile-tabs {
+    position: fixed;
+    z-index: 35;
+    inset: auto 0 0;
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    min-height: calc(var(--mobile-tabs-height) + env(safe-area-inset-bottom, 0px));
+    padding: .3rem max(.25rem, env(safe-area-inset-right, 0px)) max(.3rem, env(safe-area-inset-bottom, 0px)) max(.25rem, env(safe-area-inset-left, 0px));
+    border-top: 1px solid #dce5da;
+    background: #fff;
+    box-shadow: 0 -4px 18px #123b2d12;
+  }
+  .mobile-tabs a {
+    display: flex;
+    min-height: 3rem;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: .15rem;
+    border-radius: .6rem;
+    color: #435c51;
+    font-size: clamp(.65rem, 2.7vw, .78rem);
+    line-height: 1.1;
+  }
+  .mobile-tab-icon { position: relative; display: grid; width: 2.8rem; height: 1.9rem; place-items: center; border-radius: .75rem; }
+  .mobile-tab-icon .bell-dot { right: .5rem; top: .15rem; }
+  .mobile-tabs a[aria-current] { color: #123b2d; font-weight: 700; }
+  .mobile-tabs a[aria-current] .mobile-tab-icon { background: #e7f4da; }
+  .app-shell + .toasts { bottom: calc(5rem + env(safe-area-inset-bottom, 0px)); }
 }

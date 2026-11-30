@@ -29,23 +29,29 @@ self.addEventListener('fetch', event => {
   }
 })
 
+const isId = value => typeof value === 'string' && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(value)
+
 self.addEventListener('push', event => {
   let payload = {}
   try { payload = event.data?.json() ?? {} } catch { /* Use the default message. */ }
-  const id = String(payload?.eventId ?? '')
-  const hasEvent = /^[0-9a-f-]{36}$/i.test(id)
-  event.waitUntil(self.registration.showNotification('Yoltlalli · Recordatorio', {
+  const eventId = isId(payload?.eventId) ? payload.eventId : ''
+  const postId = isId(payload?.postId) ? payload.postId : ''
+  const commentId = isId(payload?.commentId) ? payload.commentId : ''
+  const tag = postId && isId(payload?.activityId) ? 'comunidad-' + payload.activityId : eventId ? 'evento-' + eventId : 'yoltlalli'
+  event.waitUntil(self.registration.showNotification(postId ? 'Yoltlalli · Comunidad' : 'Yoltlalli · Recordatorio', {
     body: typeof payload?.body === 'string' ? payload.body : 'Consulta tus próximos eventos ambientales.',
     icon: url('icon-192.png'),
-    tag: hasEvent ? 'evento-' + id : 'yoltlalli',
-    data: { eventId: hasEvent ? id : '' },
+    tag,
+    data: { eventId, postId, commentId },
   }))
 })
 
 self.addEventListener('notificationclick', event => {
   event.notification.close()
-  const id = String(event.notification.data?.eventId ?? '')
-  const target = url(/^[0-9a-f-]{36}$/i.test(id) ? '#/evento/' + id : '#/mis-eventos')
+  const { eventId, postId, commentId } = event.notification.data ?? {}
+  const route = isId(postId) ? '#/comunidad/' + postId + (isId(commentId) ? '/' + commentId : '') :
+    isId(eventId) ? '#/evento/' + eventId : '#/avisos'
+  const target = url(route)
   event.waitUntil((async () => {
     const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })
     const client = windows.find(item => item.url.split(/[?#]/)[0] === self.registration.scope)

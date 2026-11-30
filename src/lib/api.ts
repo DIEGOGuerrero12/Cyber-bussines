@@ -15,7 +15,7 @@ export const isAdmin = (profile: Profile | null) => profile?.role === 'Administr
 
 export type LogEntry = { id: string; note: string; createdAt: string; author: string }
 export type PostKind = 'pregunta' | 'propuesta' | 'apoyo'
-export type Post = { id: string; authorId: string; name: string; meta: string; text: string; createdAt: string; likes: number; liked: boolean; kind: PostKind; town: string; projectId: string | null; status: 'abierta' | 'cerrada'; comments: { id: string; name: string; text: string; authorId: string }[] }
+export type Post = { id: string; authorId: string; name: string; meta: string; text: string; createdAt: string; likes: number; liked: boolean; kind: PostKind; town: string; projectId: string | null; status: 'abierta' | 'cerrada'; comments: { id: string; name: string; text: string; authorId: string; likes: number; liked: boolean }[] }
 export type Stats = { planted: number; reviewed: number; alive: number; area: number; waste: number; events: number; people: number; enrollments: number; confirmed: number; projectsCurrent: number }
 
 export type Project = { id: string; ownerId: string | null; title: string; category: string; description: string; goal: string; town: string; siteLabel: string; lat: number; lng: number; goalPlants: number | null; goalArea: number | null; isDemo: boolean; ownerName: string; ownerStatus: OrgStatus | null }
@@ -258,17 +258,18 @@ export async function reviewOrg(id: string, status: OrgStatus, note: string) { f
 export async function reviewMeasurement(id: string, status: MeasureStatus, note: string) { fail((await supabase.from('measurements').update({ status, review_note: note || null }).eq('id', id)).error) }
 
 /* ───────────── Comunidad ───────────── */
-export async function loadPosts(userId?: string): Promise<Post[]> {
-  const { data, error } = await supabase.from('posts')
-    .select('id, author_id, body, created_at, kind, town, project_id, status, profiles!posts_author_id_fkey(full_name, role, organization), post_likes(user_id), post_comments(id, author_id, body, created_at, profiles!post_comments_author_id_fkey(full_name))')
+export async function loadPosts(userId?: string, postId?: string): Promise<Post[]> {
+  const query = supabase.from('posts')
+    .select('id, author_id, body, created_at, kind, town, project_id, status, profiles!posts_author_id_fkey(full_name, role, organization), post_likes(user_id), post_comments(id, author_id, body, created_at, profiles!post_comments_author_id_fkey(full_name), comment_likes(user_id))')
     .order('created_at', { ascending: false }).limit(50)
+  const { data, error } = await (postId ? query.eq('id', postId) : query)
   fail(error)
   return (data ?? []).map((row: any) => ({
     id: row.id, authorId: row.author_id, name: row.profiles?.full_name || 'Persona de la comunidad',
     meta: [fromDb[row.profiles?.role] ?? 'Ciudadano', row.profiles?.organization].filter(Boolean).join(' · '), text: row.body, createdAt: row.created_at,
     likes: row.post_likes.length, liked: Boolean(userId && row.post_likes.some((like: any) => like.user_id === userId)),
     kind: row.kind, town: str(row.town), projectId: row.project_id, status: row.status,
-    comments: [...row.post_comments].sort((a: any, b: any) => a.created_at.localeCompare(b.created_at)).map((c: any) => ({ id: c.id, authorId: c.author_id, name: c.profiles?.full_name ?? '', text: c.body })),
+    comments: [...row.post_comments].sort((a: any, b: any) => a.created_at.localeCompare(b.created_at)).map((c: any) => ({ id: c.id, authorId: c.author_id, name: c.profiles?.full_name ?? '', text: c.body, likes: c.comment_likes.length, liked: c.comment_likes.some((like: { user_id: string }) => like.user_id === userId) })),
   }))
 }
 export async function addPost(userId: string, input: { body: string; kind: PostKind; town?: string; projectId?: string }) {
@@ -305,4 +306,25 @@ export async function loadReturnedMeasurements(): Promise<Measurement[]> {
   const { data, error } = await supabase.from('measurements').select('*, plots(name)').eq('status', 'devuelta')
   fail(error)
   return (data ?? []).map(toMeasurement)
+}
+
+export type CommunityActivity = {
+  id: string
+  kind: 'post' | 'comment' | 'comment_like'
+  post_id: string
+  comment_id: string | null
+  created_at: string
+}
+
+export async function loadCommunityActivity(): Promise<CommunityActivity[]> {
+  const { data, error } = await supabase.from('community_activity').select('id, kind, post_id, comment_id, created_at')
+    .order('created_at', { ascending: false }).limit(30)
+  fail(error)
+  return data as CommunityActivity[]
+}
+
+export async function toggleCommentLike(commentId: string, userId: string, on: boolean) {
+  const table = supabase.from('comment_likes')
+  fail((await (on ? table.upsert({ comment_id: commentId, user_id: userId }, { ignoreDuplicates: true }) :
+    table.delete().eq('comment_id', commentId).eq('user_id', userId))).error)
 }

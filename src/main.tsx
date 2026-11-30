@@ -1,22 +1,23 @@
 import { PushSettings } from './PushSettings'
 import { disablePush, pushConfigured, registerWorker } from './lib/push'
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
-import { BarChart3, Bell, CalendarDays, FolderKanban, House, Leaf, LogOut, Map, Menu, MessageSquare, Plus, ShieldCheck, X } from 'lucide-react'
+import { BarChart3, Bell, CalendarDays, FolderKanban, House, Leaf, LogOut, Map, MessageSquare, Plus, ShieldCheck, UserRound } from 'lucide-react'
+import type { LucideIcon } from 'lucide-react'
 import { AuthProvider, useAuth } from './auth'
 import { AuthScreen } from './AuthScreens'
 import { AdminPanel, IndicatorPage, VerifyCertificate } from './Admin'
 import { CreateProject, ProjectPage, ProjectsList } from './Projects'
 import { blankFilters, Community, CreateEvent, Dashboard, Detail, Explore, Landing, MyEvents } from './Screens'
 import type { Filters, LoadState } from './Screens'
-import { Brand, ErrorState, Loading, Toasts, go, linkToEvent } from './ui'
+import { Brand, ErrorState, Loading, Toasts, go, linkToEvent, timeAgo } from './ui'
 import type { Toast } from './ui'
 import { today } from './data'
 import type { Event } from './data'
 import { configured } from './lib/supabase'
 import * as api from './lib/api'
-import type { CertificateRow, Measurement, Post, Project, Stats, Task } from './lib/api'
+import type { CertificateRow, CommunityActivity, Measurement, Post, Project, Stats, Task } from './lib/api'
 import { dueDate } from './eco/plan'
 import type { Plan } from './eco/plan'
 import './styles.css'
@@ -25,18 +26,16 @@ const navItems = [
   ['resumen', 'Resumen', House], ['eventos', 'Explorar jornadas', CalendarDays], ['mapa', 'Mapa ambiental', Map], ['proyectos', 'Proyectos', FolderKanban],
   ['crear', 'Crear jornada', Plus], ['mis-eventos', 'Mis jornadas', Leaf], ['seguimiento', 'Seguimiento', BarChart3], ['comunidad', 'Comunidad', MessageSquare], ['admin', 'Revisión', ShieldCheck],
 ] as const
-const protectedPages = ['resumen', 'crear', 'mis-eventos', 'seguimiento', 'admin']
+const protectedPages = ['resumen', 'crear', 'mis-eventos', 'seguimiento', 'admin', 'avisos', 'cuenta']
 const authPages = ['acceso', 'registro', 'recuperar']
-const titles: Record<string, string> = { evento: 'Detalle de la jornada', proyecto: 'Proyecto', indicadores: 'Indicador', verificar: 'Verificación' }
+const titles: Record<string, string> = { evento: 'Detalle de la jornada', proyecto: 'Proyecto', indicadores: 'Indicador', verificar: 'Verificación', avisos: 'Avisos', cuenta: 'Mi cuenta' }
 
 function Redirect({ to }: { to: string }) {
   useEffect(() => { go(to) }, [to])
   return <Loading text="Redirigiendo…" />
 }
 
-function Shell({ page, me, reminders, onExit, children }: { page: string; me: api.Profile | null; reminders: Event[]; onExit: () => void; children: ReactNode }) {
-  const [menu, setMenu] = useState(false)
-  const [notifications, setNotifications] = useState(false)
+function Shell({ page, me, noticeCount, onExit, children }: { page: string; me: api.Profile | null; noticeCount: number; onExit: () => void; children: ReactNode }) {
   const canCreate = api.isOrg(me)
   const create = me ? '#/crear' : '#/acceso/crear'
   const title = titles[page] ?? navItems.find(([id]) => id === page)?.[1] ?? 'Yoltlalli'
@@ -46,17 +45,63 @@ function Shell({ page, me, reminders, onExit, children }: { page: string; me: ap
     if (['resumen', 'mis-eventos', 'seguimiento'].includes(id)) return Boolean(me) && !api.isAdmin(me)
     return true
   })
-  return <div className="app-shell"><aside className={'sidebar ' + (menu ? 'open' : '')}><Brand /><nav aria-label="Navegación del panel">{visible.map(([id, label, Icon]) =>
-    <a key={id} href={id === 'crear' ? create : '#/' + id} aria-current={id === page ? 'page' : undefined} onClick={() => setMenu(false)}><Icon size={18} />{label}</a>
-  )}</nav><div className="sidebar-bottom">{me && <div className="icon-line"><span className="avatar">{me.name.slice(0, 1).toUpperCase()}</span><div><strong>{me.name}</strong><small>{me.role}</small></div></div>}<a href="#/">Volver al sitio público</a>{me && <button className="icon-line" onClick={onExit}><LogOut size={15} />Cerrar sesión</button>}</div></aside>
-    {menu && <button className="scrim" aria-label="Cerrar menú" onClick={() => setMenu(false)} />}
-    <div className="app-main"><header className="app-header"><div className="flex items-center gap-3"><button className="button outline menu-button" aria-label={menu ? 'Cerrar menú' : 'Abrir menú'} aria-expanded={menu} onClick={() => setMenu(!menu)}>{menu ? <X size={20} /> : <Menu size={20} />}</button><div><small>Yoltlalli Hidalgo</small><strong>{title}</strong></div></div>
+  const mobileItems: [string, LucideIcon, string, boolean][] = [
+    ['Inicio', House, me ? '#/resumen' : '#/', page === 'resumen'],
+    ['Jornadas', CalendarDays, '#/eventos', page === 'eventos' || page === 'evento'],
+    ['Mapa', Map, '#/mapa', page === 'mapa'],
+    me ? ['Avisos', Bell, '#/avisos', page === 'avisos'] : ['Comunidad', MessageSquare, '#/comunidad', page === 'comunidad'],
+    ['Cuenta', UserRound, me ? '#/cuenta' : '#/acceso', ['cuenta', 'crear', 'mis-eventos', 'seguimiento', 'proyectos', 'proyecto', 'admin'].includes(page) || Boolean(me && page === 'comunidad')],
+  ]
+  return <div className="app-shell">
+    <aside className="sidebar"><Brand /><nav aria-label="Navegación del panel">{visible.map(([id, label, Icon]) =>
+      <a key={id} href={id === 'crear' ? create : '#/' + id} aria-current={id === page ? 'page' : undefined}><Icon size={18} />{label}</a>
+    )}</nav><div className="sidebar-bottom">{me && <div className="icon-line"><span className="avatar">{me.name.slice(0, 1).toUpperCase()}</span><div><strong>{me.name}</strong><small>{me.role}</small></div></div>}<a href="#/">Volver al sitio público</a>{me && <button className="icon-line" onClick={onExit}><LogOut size={15} />Cerrar sesión</button>}</div></aside>
+    <div className="app-main"><header className="app-header">
+      <div><small>Yoltlalli Hidalgo</small><strong>{title}</strong></div>
       <div className="header-actions">{me ? <span className="profile-label">{me.role}</span> : <><a className="login-link" href="#/acceso">Iniciar sesión</a><a className="button outline" href="#/registro">Registrarme</a></>}
-        {me && <button className="button outline bell" aria-label={'Notificaciones' + (reminders.length ? ` (${reminders.length})` : '')} aria-expanded={notifications} onClick={() => setNotifications(!notifications)}><Bell size={18} />{reminders.length > 0 && <i className="bell-dot" />}</button>}
+        {me && <a className="button outline bell desktop-bell" href="#/avisos" aria-label={'Avisos' + (noticeCount ? ` (${noticeCount})` : '')} aria-current={page === 'avisos' ? 'page' : undefined}><Bell size={18} />{noticeCount > 0 && <i className="bell-dot" />}</a>}
         {(canCreate || !me) && <a className="button primary header-create" href={create}><Plus size={17} />Crear jornada</a>}
-        {notifications && <div className="card notification" aria-label="Notificaciones">{reminders.length ? <><strong>Próximos 7 días</strong>{reminders.map(item => <a key={item.id} href={linkToEvent(item)} onClick={() => setNotifications(false)}>{item.title} · {item.date}</a>)}</> : 'No tienes notificaciones nuevas.'}{me && <PushSettings key={me.id} userId={me.id} />}</div>}</div></header>
-      <main className="app-content">{children}</main></div>
+      </div>
+    </header><main className="app-content">{children}</main></div>
+    <nav className="mobile-tabs" aria-label="Navegación principal">
+      {mobileItems.map(([label, Icon, href, current]) => <a key={label} href={href} aria-current={current ? 'page' : undefined} aria-label={label === 'Avisos' && noticeCount ? `Avisos (${noticeCount})` : undefined}>
+        <span className="mobile-tab-icon"><Icon size={22} aria-hidden="true" />{label === 'Avisos' && noticeCount > 0 && <i className="bell-dot" />}</span><span>{label}</span>
+      </a>)}
+    </nav>
   </div>
+}
+
+const activityLabels = { post: 'Hay una publicación nueva en Comunidad.', comment: 'Alguien comentó tu publicación.', comment_like: 'A alguien le gustó tu comentario.' }
+
+function Notices({ reminders, userId, activity, activityError }: { reminders: Event[]; userId: string; activity: CommunityActivity[] | null; activityError: boolean }) {
+  return <section className="notice-page">
+    <div className="section-heading"><div><h1>Avisos</h1><p>Consulta tus próximas jornadas y activa los recordatorios del celular.</p></div></div>
+    <div className="card panel"><h2>Próximos 7 días</h2>
+      {reminders.length ? <ul className="notice-list">{reminders.map(event => <li key={event.id}><a href={linkToEvent(event)} className="icon-line"><CalendarDays size={18} /><span><strong>{event.title}</strong><small>{event.date} · {event.time} h</small></span></a></li>)}</ul> : <p className="mt-3">No tienes inscripciones para los próximos siete días.</p>}
+    </div>
+    <div className="card panel mt-4"><h2>Actividad de la comunidad</h2>
+      {activityError && <p className="mt-3" role="status">No se pudo cargar la actividad comunitaria.</p>}
+      {!activityError && !activity && <Loading text="Cargando actividad…" />}
+      {activity?.length ? <ul className="notice-list">{activity.map(item => <li key={item.id}><a className="icon-line" href={'#/comunidad/' + item.post_id + (item.comment_id ? '/' + item.comment_id : '')}><MessageSquare size={18} /><span><strong>{activityLabels[item.kind]}</strong><small>{timeAgo(item.created_at)}</small></span></a></li>)}</ul> : activity && !activityError && <p className="mt-3">Aún no hay actividad nueva.</p>}
+    </div>
+    <div className="card panel mt-4"><h2>Notificaciones push</h2><p className="mt-2">Los avisos de jornadas y comunidad aparecen en las notificaciones del celular, incluso con Yoltlalli cerrada. Toca un aviso para abrir la jornada o la publicación.</p><PushSettings key={userId} userId={userId} /></div>
+  </section>
+}
+
+function Account({ me, canCreate, onExit }: { me: api.Profile; canCreate: boolean; onExit: () => void }) {
+  return <section className="card panel notice-page">
+    <div className="icon-line"><span className="avatar">{me.name.slice(0, 1).toUpperCase()}</span><div><h1>{me.name}</h1><p>{me.role}</p></div></div>
+    <nav className="account-links" aria-label="Opciones de cuenta">
+      {!api.isAdmin(me) && <a className="button outline" href="#/mis-eventos"><Leaf size={18} />Mis jornadas</a>}
+      {!api.isAdmin(me) && <a className="button outline" href="#/seguimiento"><BarChart3 size={18} />Seguimiento</a>}
+      <a className="button outline" href="#/proyectos"><FolderKanban size={18} />Proyectos</a>
+      {canCreate && <a className="button outline" href="#/crear"><Plus size={18} />Crear jornada</a>}
+      {api.isAdmin(me) && <a className="button outline" href="#/admin"><ShieldCheck size={18} />Revisión</a>}
+      <a className="button outline" href="#/comunidad"><MessageSquare size={18} />Comunidad</a>
+      <a className="button outline" href="#/"><House size={18} />Sitio público</a>
+      <button className="button outline" type="button" onClick={onExit}><LogOut size={18} />Cerrar sesión</button>
+    </nav>
+  </section>
 }
 
 function App() {
@@ -69,7 +114,12 @@ function App() {
   const [stats, setStats] = useState<Stats | null>(null)
   const [load, setLoad] = useState<LoadState>('loading')
   const [lists, setLists] = useState<{ enrolled: string[]; favorites: string[] }>({ enrolled: [], favorites: [] })
-  const [posts, setPosts] = useState<Post[] | null>(null)
+  const currentPath = useRef(path)
+  currentPath.current = path
+  const [activity, setActivity] = useState<CommunityActivity[] | null>(null)
+  const [activityError, setActivityError] = useState(false)
+  const [seenActivity, setSeenActivity] = useState('')
+  const [communityFeed, setCommunityFeed] = useState<{ path: string; posts: Post[] } | null>(null)
   const [returned, setReturned] = useState<Measurement[]>([])
   const [certificates, setCertificates] = useState<CertificateRow[]>([])
   const [adminPending, setAdminPending] = useState(0)
@@ -98,8 +148,15 @@ function App() {
     try { setLists(await api.loadMyLists(userId)) } catch (error) { notify(error instanceof Error ? error.message : 'No se pudieron cargar tus inscripciones.', 'error') }
   }, [notify])
   const refreshPosts = useCallback(async () => {
-    try { setPosts(await api.loadPosts(me?.id)) } catch (error) { setPosts(previous => previous ?? []); notify(error instanceof Error ? error.message : 'No se pudo cargar la comunidad.', 'error') }
-  }, [me?.id, notify])
+    try {
+      const list = await api.loadPosts(me?.id, id)
+      if (currentPath.current === path) setCommunityFeed({ path, posts: list })
+    } catch (error) {
+      if (currentPath.current !== path) return
+      setCommunityFeed(previous => previous?.path === path ? previous : { path, posts: [] })
+      notify(error instanceof Error ? error.message : 'No se pudo cargar la comunidad.', 'error')
+    }
+  }, [me?.id, id, path, notify])
   const refreshExtras = useCallback(async () => {
     if (!me) { setReturned([]); setCertificates([]); setAdminPending(0); return }
     try {
@@ -109,6 +166,30 @@ function App() {
     } catch { /* paneles opcionales: no bloquean la app */ }
   }, [me])
 
+  useEffect(() => {
+    setActivity(null)
+    setActivityError(false)
+    setSeenActivity('')
+    if (!me?.id) return
+    const seenKey = 'yoltlalli-seen-activity-' + me.id
+    try { setSeenActivity(localStorage.getItem(seenKey) ?? '') } catch { /* Storage may be unavailable. */ }
+    let current = true
+    async function loadActivity() {
+      try {
+        const items = await api.loadCommunityActivity()
+        if (current) { setActivity(items); setActivityError(false) }
+      } catch { if (current) setActivityError(true) }
+    }
+    void loadActivity()
+    const timer = window.setInterval(() => { if (!document.hidden) void loadActivity() }, 30_000)
+    window.addEventListener('focus', loadActivity)
+    return () => { current = false; window.clearInterval(timer); window.removeEventListener('focus', loadActivity) }
+  }, [me?.id])
+  useEffect(() => {
+    if (page !== 'avisos' || !me?.id || !activity?.[0]) return
+    setSeenActivity(activity[0].created_at)
+    try { localStorage.setItem('yoltlalli-seen-activity-' + me.id, activity[0].created_at) } catch { /* Badge still updates in memory. */ }
+  }, [page, me?.id, activity])
   useEffect(() => { if (configured) { void refresh() } else { setEvents([]); setLoad('ok') } }, [refresh, me?.id])
   useEffect(() => { void refreshLists(me?.id) }, [refreshLists, me?.id])
   useEffect(() => { void refreshExtras() }, [refreshExtras, page])
@@ -153,14 +234,21 @@ function App() {
     if (!me) return <Redirect to={page === 'crear' ? '/acceso/crear' : '/acceso'} />
   }
 
-  const dataPages = ['resumen', 'eventos', 'mapa', 'mis-eventos', 'seguimiento', 'evento', 'crear', 'proyectos', 'proyecto']
+  const dataPages = ['avisos', 'resumen', 'eventos', 'mapa', 'mis-eventos', 'seguimiento', 'evento', 'crear', 'proyectos', 'proyecto']
   const loadingData = events === null && load !== 'error'
   const event = (events ?? []).find(item => item.id === id)
+  async function signOut() {
+    if (me && pushConfigured) await disablePush(me.id).catch(problem)
+    await auth.signOut()
+    go('/')
+  }
   const forbidden = (text: string) => <div className="card panel"><h1>{text}</h1><a className="button outline mt-4" href="#/resumen">Ir a mi espacio</a></div>
   let view: ReactNode
   if (dataPages.includes(page) && load === 'error' && events === null) view = <ErrorState text="No pudimos cargar los datos. Revisa tu conexión e inténtalo de nuevo." retry={retry} />
   else if (dataPages.includes(page) && loadingData) view = <Loading text="Cargando…" />
   else switch (page) {
+    case 'avisos': view = me && <Notices reminders={reminders} userId={me.id} activity={activity} activityError={activityError} />; break
+    case 'cuenta': view = me && <Account me={me} canCreate={canCreate} onExit={signOut} />; break
     case 'resumen': view = me && <Dashboard me={me} mine={mine} published={published} projects={projects} tasks={tasks} returned={returned} certificates={certificates} adminPending={adminPending} />; break
     case 'eventos':
     case 'mapa': view = <Explore key={page} events={published} projects={projects} map={page === 'mapa'} filters={filters} setFilters={setFilters} enrolled={lists.enrolled} />; break
@@ -196,7 +284,7 @@ function App() {
       if (!window.confirm(`¿Eliminar el borrador «${item.title}»? No se puede deshacer.`)) return
       try { await api.deleteEvent(item.id); await refresh(); notify('Borrador eliminado.') } catch (error) { problem(error) }
     }} />; break
-    case 'comunidad': view = <Community posts={posts} me={me} stats={stats} projects={projects} reload={refreshPosts} notify={notify} />; break
+    case 'comunidad': view = <Community key={path} targetPost={id} targetComment={subpage} posts={communityFeed?.path === path ? communityFeed.posts : null} me={me} stats={stats} projects={projects} reload={refreshPosts} notify={notify} />; break
     case 'admin': view = api.isAdmin(me) ? <AdminPanel notify={notify} onChanged={() => { void refresh(); void refreshExtras() }} /> : forbidden('Esta sección es solo para administradores'); break
     case 'indicadores': view = <IndicatorPage keyName={id ?? ''} stats={stats} />; break
     case 'verificar': view = <VerifyCertificate folio={id ?? ''} />; break
@@ -219,7 +307,7 @@ function App() {
   }
   if (page === 'evento' && !event && !loadingData && load !== 'error') view = <div className="card panel"><h1>Jornada no encontrada</h1><p className="my-3">Puede que se haya eliminado o que aún no esté publicada.</p><a className="button outline" href="#/eventos">Explorar jornadas</a></div>
 
-  return <><Shell page={page} me={me} reminders={reminders} onExit={async () => { if (me && pushConfigured) await disablePush(me.id).catch(problem); await auth.signOut(); go('/') }}>
+  return <><Shell page={page} me={me} noticeCount={reminders.length + (activity?.filter(item => item.created_at > seenActivity).length ?? 0)} onExit={signOut}>
     {!configured && <p className="notice error" role="alert">Falta configurar Supabase: define NEXT_PUBLIC_SUPABASE_URL y NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY en el archivo .env.</p>}
     {view}
   </Shell><Toasts items={toasts} dismiss={dismiss} /></>
