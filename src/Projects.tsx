@@ -18,7 +18,7 @@ const kindLabel: Record<MeasureKind, string> = { plantacion: 'Plantación', revi
 const actionLabel: Record<ActionNeeded, string> = { ninguna: 'Sin acción pendiente', riego: 'Riego', reposicion: 'Reposición de plantas', nueva_visita: 'Nueva visita' }
 const taskLabel: Record<TaskKind, string> = { revision: 'Revisión', riego: 'Riego', reposicion: 'Reposición', visita: 'Visita', otra: 'Otra' }
 
-export const VerifiedBadge = ({ status }: { status: api.OrgStatus | null }) => status === 'aprobada'
+export const VerifiedBadge = ({ status }: { status: api.OrgStatus | null }) => status === null ? null : status === 'aprobada'
   ? <span className="badge verified"><ShieldCheck size={13} />Organización verificada</span>
   : <span className="badge">{status === 'rechazada' ? 'Organización no verificada' : 'Organización en verificación'}</span>
 

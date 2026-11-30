@@ -28,9 +28,16 @@ Deno.serve(async request => {
   const key = Deno.env.get('GROQ_API_KEY')
   if (!key) return json({ error: 'El asistente no está configurado (falta GROQ_API_KEY).' }, 503)
 
+  // Solo personas con sesión iniciada: la llave publicable por sí sola no basta.
+  const token = (request.headers.get('Authorization') ?? '').replace(/^Bearer\s+/i, '')
+  const authUrl = Deno.env.get('SUPABASE_URL'), anonKey = Deno.env.get('SUPABASE_ANON_KEY')
+  if (!token || !authUrl || !anonKey) return json({ error: 'Inicia sesión para usar el asistente.' }, 401)
+  const who = await fetch(`${authUrl}/auth/v1/user`, { headers: { Authorization: `Bearer ${token}`, apikey: anonKey } })
+  if (!who.ok) return json({ error: 'Inicia sesión para usar el asistente.' }, 401)
+
   let body: { plan?: Record<string, unknown>; fuente?: string }
   try { body = await request.json() } catch { return json({ error: 'Solicitud inválida' }, 400) }
-  if (!body.plan || typeof body.plan !== 'object') return json({ error: 'Falta el plan' }, 400)
+  if (!body.plan || typeof body.plan !== 'object' || !('answers' in body.plan) || !Array.isArray((body.plan as { tasks?: unknown }).tasks)) return json({ error: 'Falta el plan' }, 400)
   const plan = body.plan
   const compact = JSON.stringify({
     fuente: clip(body.fuente, 300), respuestas: plan.answers, parametros: plan.params, resumen: plan.summary, especies: plan.species, cantidades: plan.quantities,
