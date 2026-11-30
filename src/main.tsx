@@ -126,7 +126,7 @@ function App() {
   else switch (page) {
     case 'resumen': view = me && <Dashboard mine={mine} active={upcoming} me={me} />; break
     case 'eventos':
-    case 'mapa': view = <Explore key={page} events={active.length || !published.length ? active : published} map={page === 'mapa'} />; break
+    case 'mapa': view = <Explore key={page} events={published} map={page === 'mapa'} />; break
     case 'crear': {
       const editing = (events ?? []).find(item => item.id === id && item.organizerId === me?.id && item.status !== 'Finalizado')
       if (!canCreate) { view = <div className="card panel"><h1>Solo empresas e instituciones</h1><p className="my-3">Tu cuenta es de tipo {me?.role.toLowerCase()}. Para convocar eventos, crea una cuenta de empresa o institución.</p><a className="button outline" href="#/eventos">Explorar eventos</a></div>; break }

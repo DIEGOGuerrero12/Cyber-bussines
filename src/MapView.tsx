@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
-import { HIDALGO_BOUNDS, HIDALGO_CENTER, inHidalgo } from './lib/hidalgo'
+import { HIDALGO_BOUNDS, HIDALGO_CENTER, HIDALGO_RING, inHidalgo } from './lib/hidalgo'
 import { categories } from './data'
 import type { Event } from './data'
 
@@ -9,7 +9,7 @@ type Props = {
   events?: Event[]
   selectedId?: string
   onSelect?: (id: string) => void
-  /** Modo selector: un solo punto que se mueve al hacer clic. */
+  /** Modo selector / detalle: un solo punto. */
   point?: { lat: number; lng: number } | null
   onPick?: (lat: number, lng: number) => void
   onOutside?: () => void
@@ -23,6 +23,8 @@ const icon = (category: string, selected: boolean) => L.divIcon({
   iconSize: [34, 34], iconAnchor: [17, 34],
 })
 
+const outline = HIDALGO_RING.map(([lng, lat]) => [lat, lng] as [number, number])
+
 export function MapView({ events = [], selectedId, onSelect, point, onPick, onOutside, className = '', label }: Props) {
   const host = useRef<HTMLDivElement>(null)
   const map = useRef<L.Map | null>(null)
@@ -34,10 +36,14 @@ export function MapView({ events = [], selectedId, onSelect, point, onPick, onOu
   useEffect(() => {
     if (!host.current) return
     const bounds = L.latLngBounds(HIDALGO_BOUNDS)
-    const instance = L.map(host.current, { center: HIDALGO_CENTER, zoom: 8, minZoom: 8, maxZoom: 18, maxBounds: bounds.pad(0.08), maxBoundsViscosity: 1, scrollWheelZoom: true })
+    const instance = L.map(host.current, { center: HIDALGO_CENTER, zoom: 8, minZoom: 8, maxZoom: 18, maxBounds: bounds.pad(0.05), maxBoundsViscosity: 1, scrollWheelZoom: true, zoomSnap: 0.25 })
     L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>', maxZoom: 19 }).addTo(instance)
-    L.rectangle(bounds, { color: '#1b593f', weight: 2, dashArray: '6 6', fill: false, interactive: false }).addTo(instance)
-    instance.fitBounds(bounds)
+    // Todo lo que queda fuera de Hidalgo se cubre en gris: un polígono del mundo con el estado recortado.
+    instance.createPane('mask').style.zIndex = '350'
+    const world: [number, number][] = [[-90, -360], [-90, 360], [90, 360], [90, -360]]
+    L.polygon([world, outline], { pane: 'mask', stroke: false, fillColor: '#e4e8e2', fillOpacity: 1, fillRule: 'evenodd', interactive: false }).addTo(instance)
+    L.polygon(outline, { pane: 'mask', color: '#1b593f', weight: 2.5, fill: false, interactive: false }).addTo(instance)
+    instance.fitBounds(bounds, { padding: [8, 8] })
     layer.current = L.layerGroup().addTo(instance)
     instance.on('click', (e: L.LeafletMouseEvent) => {
       if (!handlers.current.onPick) return
@@ -49,11 +55,10 @@ export function MapView({ events = [], selectedId, onSelect, point, onPick, onOu
   }, [])
 
   useEffect(() => {
-    const instance = map.current, group = layer.current
-    if (!instance || !group) return
+    const group = layer.current
+    if (!group) return
     group.clearLayers()
-    const located = events.filter(event => event.lat != null && event.lng != null)
-    located.forEach(event => {
+    events.filter(event => event.lat != null && event.lng != null).forEach(event => {
       const marker = L.marker([event.lat!, event.lng!], { icon: icon(event.category, event.id === selectedId), title: event.title, keyboard: true, alt: event.title })
       marker.on('click', () => onSelect?.(event.id))
       marker.addTo(group)
@@ -67,7 +72,6 @@ export function MapView({ events = [], selectedId, onSelect, point, onPick, onOu
     if (instance && current?.lat != null && current.lng != null) instance.flyTo([current.lat, current.lng], Math.max(instance.getZoom(), 11), { duration: .6 })
   }, [selectedId]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Punto único (selector de ubicación y detalle del evento).
   useEffect(() => {
     const instance = map.current
     if (!instance) return

@@ -1,9 +1,20 @@
-// Límites del estado de Hidalgo (caja envolvente) y catálogo de municipios.
+import ring from './hidalgo-ring.json'
+
+// Contorno real del estado de Hidalgo (OpenStreetMap, relación 1376490), como pares [lng, lat].
+export const HIDALGO_RING = ring as [number, number][]
 export const HIDALGO_BOUNDS: [[number, number], [number, number]] = [[19.59, -99.87], [21.41, -97.97]]
 export const HIDALGO_CENTER: [number, number] = [20.48, -98.9]
 
-export const inHidalgo = (lat: number, lng: number) =>
-  lat >= HIDALGO_BOUNDS[0][0] && lat <= HIDALGO_BOUNDS[1][0] && lng >= HIDALGO_BOUNDS[0][1] && lng <= HIDALGO_BOUNDS[1][1]
+// Prueba rápida de la caja y luego de punto-en-polígono (ray casting) contra el contorno.
+export function inHidalgo(lat: number, lng: number) {
+  if (lat < HIDALGO_BOUNDS[0][0] || lat > HIDALGO_BOUNDS[1][0] || lng < HIDALGO_BOUNDS[0][1] || lng > HIDALGO_BOUNDS[1][1]) return false
+  let inside = false
+  for (let i = 0, j = HIDALGO_RING.length - 1; i < HIDALGO_RING.length; j = i++) {
+    const [xi, yi] = HIDALGO_RING[i], [xj, yj] = HIDALGO_RING[j]
+    if ((yi > lat) !== (yj > lat) && lng < (xj - xi) * (lat - yi) / (yj - yi) + xi) inside = !inside
+  }
+  return inside
+}
 
 export const municipalities = [
   'Acatlán', 'Acaxochitlán', 'Actopan', 'Agua Blanca de Iturbide', 'Ajacuba', 'Alfajayucan', 'Almoloya', 'Apan', 'El Arenal',
