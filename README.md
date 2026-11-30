@@ -16,11 +16,11 @@ Para desarrollo, en Supabase › Authentication › Providers › Email puedes d
 
 La instalación y el service worker se habilitan en la versión de producción. Prueba la versión local con `npm run build` y `npm run preview`. Para probar desde el celular, sirve `dist/` por HTTPS. En Android puedes instalar desde el botón de la portada o el menú del navegador. En iPhone o iPad con iOS o iPadOS 16.4 o posterior, abre el sitio en Safari, toca **Compartir → Agregar a pantalla de inicio** y abre Yoltlalli desde su icono.
 
-El aviso sin conexión se muestra después de la primera visita. Las consultas a Supabase y los mapas requieren internet. La campana permite activar los recordatorios para cada dispositivo después de iniciar sesión. Al cerrar sesión desde la app se desactiva el recordatorio en ese dispositivo.
+El aviso sin conexión se muestra después de la primera visita. Las consultas a Supabase y los mapas requieren internet. Después de iniciar sesión, abre **Avisos** en la barra inferior del celular o desde la campana en escritorio. Activa las notificaciones en ese dispositivo. En el mismo panel puedes activar los avisos de la comunidad para publicaciones nuevas, comentarios en tus publicaciones y likes en tus comentarios. Los avisos push aparecen en el centro de notificaciones del celular. Al cerrar sesión desde la app se desactiva el recordatorio en ese dispositivo.
 
 ### Configurar el envío push
 
-1. Aplica `supabase/migrations/004_push_reminders.sql` en el proyecto donde ya aplicaste la migración inicial.
+1. Aplica `supabase/migrations/004_push_reminders.sql` y `supabase/migrations/005_community_notifications.sql` en orden en el proyecto donde ya aplicaste las migraciones anteriores.
 2. Genera un par VAPID con `npx web-push@3.6.7 generate-vapid-keys`. Pon la clave pública en `VITE_WEB_PUSH_PUBLIC_KEY` en el entorno de compilación y vuelve a compilar el frontend.
 3. En los secretos de Edge Functions de Supabase define `WEB_PUSH_PUBLIC_KEY` con la misma clave, `WEB_PUSH_PRIVATE_KEY` con la clave privada, `WEB_PUSH_SUBJECT` con un correo de contacto en formato `mailto:correo@dominio.mx` y `PUSH_CRON_SECRET` con un valor aleatorio largo. Conserva los valores privados en Supabase y en Vault.
 4. Despliega la función en el proyecto vinculado con `supabase functions deploy send-event-reminders --no-verify-jwt`. Esta función autentica las llamadas con el secreto del programador.
@@ -40,6 +40,6 @@ select cron.schedule('yoltlalli-event-reminders', '*/10 * * * *', $job$
 $job$);
 ```
 
-Para verificar el flujo completo, activa los recordatorios desde la campana en un celular y regístrate a un evento activo que empiece en las próximas 24 horas. Cierra la app, espera la ejecución de Cron y abre la notificación para comprobar que lleva al evento. Revisa también que una segunda ejecución omita una entrega que ya quedó marcada como enviada. El horario se calcula en `America/Mexico_City`.
+Para verificar el flujo completo, activa los recordatorios desde Avisos en un celular y regístrate a un evento activo que empiece en las próximas 24 horas. Cierra la app, espera la ejecución de Cron y abre la notificación para comprobar que lleva al evento. Revisa también que una segunda ejecución omita una entrega que ya quedó marcada como enviada. El horario se calcula en `America/Mexico_City`.
 
 Ejecuta `npm test` con Node 22.18 o posterior para probar el manejo sin conexión y los enlaces de notificación sin depender de Supabase.

@@ -10,7 +10,7 @@ export const roleToDb = (role: Role) => toDb[role]
 
 export type Profile = { id: string; name: string; role: Role; organization: string }
 export type LogEntry = { id: string; note: string; createdAt: string; author: string }
-export type Post = { id: string; authorId: string; name: string; meta: string; text: string; createdAt: string; likes: number; liked: boolean; comments: { id: string; name: string; text: string; authorId: string }[] }
+export type Post = { id: string; authorId: string; name: string; meta: string; text: string; createdAt: string; likes: number; liked: boolean; comments: { id: string; name: string; text: string; authorId: string; likes: number; liked: boolean }[] }
 export type Stats = { plants: number; events: number; volunteers: number; area: number }
 
 const fail = (error: { message: string } | null) => { if (error) throw new Error(friendly(error.message)) }
@@ -113,16 +113,17 @@ export async function addLog(eventId: string, authorId: string, note: string) {
   fail((await supabase.from('event_logs').insert({ event_id: eventId, author_id: authorId, note })).error)
 }
 
-export async function loadPosts(userId?: string): Promise<Post[]> {
-  const { data, error } = await supabase.from('posts')
-    .select('id, author_id, body, created_at, profiles!posts_author_id_fkey(full_name, role, organization), post_likes(user_id), post_comments(id, author_id, body, created_at, profiles!post_comments_author_id_fkey(full_name))')
+export async function loadPosts(userId?: string, postId?: string): Promise<Post[]> {
+  const query = supabase.from('posts')
+    .select('id, author_id, body, created_at, profiles!posts_author_id_fkey(full_name, role, organization), post_likes(user_id), post_comments(id, author_id, body, created_at, profiles!post_comments_author_id_fkey(full_name), comment_likes(user_id))')
     .order('created_at', { ascending: false }).limit(50)
+  const { data, error } = await (postId ? query.eq('id', postId) : query)
   fail(error)
   return (data ?? []).map((row: any) => ({
     id: row.id, authorId: row.author_id, name: row.profiles?.full_name || 'Persona de la comunidad',
     meta: [fromDb[row.profiles?.role] ?? 'Ciudadano', row.profiles?.organization].filter(Boolean).join(' · '), text: row.body, createdAt: row.created_at,
     likes: row.post_likes.length, liked: Boolean(userId && row.post_likes.some((like: any) => like.user_id === userId)),
-    comments: [...row.post_comments].sort((a: any, b: any) => a.created_at.localeCompare(b.created_at)).map((c: any) => ({ id: c.id, authorId: c.author_id, name: c.profiles?.full_name ?? '', text: c.body })),
+    comments: [...row.post_comments].sort((a: any, b: any) => a.created_at.localeCompare(b.created_at)).map((c: any) => ({ id: c.id, authorId: c.author_id, name: c.profiles?.full_name ?? '', text: c.body, likes: c.comment_likes.length, liked: c.comment_likes.some((like: { user_id: string }) => like.user_id === userId) })),
   }))
 }
 export async function addPost(userId: string, body: string) { fail((await supabase.from('posts').insert({ author_id: userId, body })).error) }
@@ -137,4 +138,25 @@ export async function loadStats(): Promise<Stats | null> {
   const { data, error } = await supabase.rpc('public_stats')
   if (error || !data) return null
   return { plants: Number(data.plants), events: Number(data.events), volunteers: Number(data.volunteers), area: Number(data.area_m2) }
+}
+
+export type CommunityActivity = {
+  id: string
+  kind: 'post' | 'comment' | 'comment_like'
+  post_id: string
+  comment_id: string | null
+  created_at: string
+}
+
+export async function loadCommunityActivity(): Promise<CommunityActivity[]> {
+  const { data, error } = await supabase.from('community_activity').select('id, kind, post_id, comment_id, created_at')
+    .order('created_at', { ascending: false }).limit(30)
+  fail(error)
+  return data as CommunityActivity[]
+}
+
+export async function toggleCommentLike(commentId: string, userId: string, on: boolean) {
+  const table = supabase.from('comment_likes')
+  fail((await (on ? table.upsert({ comment_id: commentId, user_id: userId }, { ignoreDuplicates: true }) :
+    table.delete().eq('comment_id', commentId).eq('user_id', userId))).error)
 }

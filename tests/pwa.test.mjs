@@ -63,3 +63,17 @@ test('usa un aviso genérico si llega una notificación sin datos válidos', asy
   assert.equal(shown[0].options.data.eventId, '')
   assert.match(shown[0].options.body, /eventos ambientales/)
 })
+
+test('abre la publicación y el comentario desde un aviso de comunidad', async () => {
+  const { handlers, shown, opened } = worker()
+  const postId = '4711c617-4000-4020-8000-000000000002'
+  const commentId = '4711c617-4000-4020-8000-000000000003'
+  let until
+  handlers.get('push')({ data: { json: () => ({ activityId: eventId, postId, commentId, body: 'A alguien le gustó tu comentario.' }) }, waitUntil: promise => { until = promise } })
+  await until
+  assert.equal(shown[0].title, 'Yoltlalli · Comunidad')
+  assert.equal(shown[0].options.tag, 'comunidad-' + eventId)
+  handlers.get('notificationclick')({ notification: { close() {}, data: shown[0].options.data }, waitUntil: promise => { until = promise } })
+  await until
+  assert.deepEqual(opened, [scope + '#/comunidad/' + postId + '/' + commentId])
+})

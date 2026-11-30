@@ -1,4 +1,4 @@
-﻿import { supabase } from './supabase'
+import { supabase } from './supabase'
 
 const publicKey = import.meta.env.VITE_WEB_PUSH_PUBLIC_KEY as string | undefined
 export const canUsePush = () => import.meta.env.PROD && window.isSecureContext &&
@@ -21,14 +21,14 @@ async function activeWorker() {
   ])
 }
 
-export async function pushEnabled(userId: string) {
-  if (!canUsePush() || !publicKey || Notification.permission !== 'granted') return false
+export async function pushPreferences(userId: string) {
+  if (!canUsePush() || !publicKey || Notification.permission !== 'granted') return { enabled: false, community: false }
   const sub = await (await activeWorker()).pushManager.getSubscription()
-  if (!sub) return false
-  const { data, error } = await supabase.from('push_subscriptions').select('endpoint')
+  if (!sub) return { enabled: false, community: false }
+  const { data, error } = await supabase.from('push_subscriptions').select('community_enabled_since')
     .eq('endpoint', sub.endpoint).eq('user_id', userId).maybeSingle()
   if (error) throw error
-  return Boolean(data)
+  return { enabled: Boolean(data), community: Boolean(data?.community_enabled_since) }
 }
 
 export async function enablePush(userId: string) {
@@ -59,3 +59,10 @@ export async function disablePush(userId: string) {
 }
 
 export const pushConfigured = Boolean(publicKey)
+
+export async function setCommunityPush(enabled: boolean) {
+  const sub = await (await activeWorker()).pushManager.getSubscription()
+  if (!sub) throw new Error('Primero activa las notificaciones en este dispositivo.')
+  const { error } = await supabase.rpc('set_community_push', { device_endpoint: sub.endpoint, enabled })
+  if (error) throw new Error('No se pudo guardar la preferencia de la comunidad.')
+}

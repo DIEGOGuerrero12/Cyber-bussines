@@ -239,19 +239,22 @@ export function Detail({ event, events, me, enrolled, favorite, impact, notify, 
 }
 
 /* ───────────── Comunidad ───────────── */
-export function Community({ posts, me, stats, reload, notify }: { posts: Post[] | null; me: Profile | null; stats: Stats | null; reload: () => Promise<void>; notify: Notify }) {
+export function Community({ posts, me, stats, reload, notify, targetPost, targetComment }: { targetPost?: string; targetComment?: string; posts: Post[] | null; me: Profile | null; stats: Stats | null; reload: () => Promise<void>; notify: Notify }) {
   const [message, setMessage] = useState('')
-  const [open, setOpen] = useState('')
+  const [open, setOpen] = useState(targetComment ? targetPost ?? '' : '')
   const [reply, setReply] = useState('')
+  useEffect(() => {
+    if (targetComment && posts?.length) document.getElementById('comment-' + targetComment)?.scrollIntoView({ block: 'center' })
+  }, [posts?.length, targetComment])
   const run = async (action: () => Promise<void>) => { try { await action(); await reload() } catch (problem) { notify(failure(problem), 'error') } }
   const initials = (name: string) => name.split(' ').filter(Boolean).slice(0, 2).map(part => part[0]).join('').toUpperCase() || '?'
   return <div className="community-layout"><div className="grid gap-4">
     {me ? <form className="card panel composer" onSubmit={e => { e.preventDefault(); const text = message.trim(); if (!text) return; setMessage(''); void run(() => api.addPost(me.id, text)) }}><span className="avatar">{initials(me.name)}</span><input required maxLength={1000} aria-label="Nueva publicación" placeholder="Comparte una experiencia o pregunta…" value={message} onChange={e => setMessage(e.target.value)} /><button className="button primary"><Plus size={16} />Publicar</button></form> : <div className="card panel"><a className="link" href="#/acceso">Inicia sesión</a> para compartir una publicación.</div>}
-    {posts === null && <Loading />}
+    {targetPost && <a className="button outline w-fit" href="#/comunidad">Ver toda la comunidad</a>}{posts === null && <Loading />}
     {posts?.map(post => <article className="card panel post" key={post.id}><div className="flex items-start justify-between gap-3"><div className="icon-line"><span className="avatar">{initials(post.name)}</span><div><strong>{post.name}</strong><small>{post.meta} · {timeAgo(post.createdAt)}</small></div></div>{me?.id === post.authorId && <button className="icon-btn" aria-label="Eliminar publicación" onClick={() => { if (window.confirm('¿Eliminar esta publicación?')) void run(() => api.removePost(post.id)) }}><Trash2 size={16} /></button>}</div><p className="my-4">{post.text}</p>
       <div className="post-actions"><button className="icon-line" aria-pressed={post.liked} onClick={() => me ? void run(() => api.toggleLike(post.id, me.id, !post.liked)) : go('/acceso')}><Heart size={17} fill={post.liked ? 'currentColor' : 'none'} />{post.likes}</button><button className="icon-line" aria-expanded={open === post.id} onClick={() => { setOpen(open === post.id ? '' : post.id); setReply('') }}><MessageSquare size={16} />{post.comments.length} comentarios</button></div>
-      {open === post.id && <div className="grid gap-3 mt-4">{post.comments.map(item => <p className="soft-tile" key={item.id}><strong>{item.name}</strong>{item.text}</p>)}{me ? <form className="composer" onSubmit={e => { e.preventDefault(); const text = reply.trim(); if (!text) return; setReply(''); void run(() => api.addComment(post.id, me.id, text)) }}><input required maxLength={500} aria-label="Comentario" placeholder="Escribe un comentario…" value={reply} onChange={e => setReply(e.target.value)} /><button className="button outline">Comentar</button></form> : <a className="link" href="#/acceso">Inicia sesión para comentar</a>}</div>}
+      {open === post.id && <div className="grid gap-3 mt-4">{post.comments.map(item => <div className="soft-tile" key={item.id} id={'comment-' + item.id}><strong>{item.name}</strong><p>{item.text}</p><button type="button" className="icon-line mt-2" aria-label={item.liked ? 'Quitar me gusta del comentario' : 'Me gusta este comentario'} aria-pressed={item.liked} onClick={() => me ? void run(() => api.toggleCommentLike(item.id, me.id, !item.liked)) : go('/acceso')}><Heart size={17} fill={item.liked ? 'currentColor' : 'none'} />{item.likes}</button></div>)}{me ? <form className="composer" onSubmit={e => { e.preventDefault(); const text = reply.trim(); if (!text) return; setReply(''); void run(() => api.addComment(post.id, me.id, text)) }}><input required maxLength={500} aria-label="Comentario" placeholder="Escribe un comentario…" value={reply} onChange={e => setReply(e.target.value)} /><button className="button outline">Comentar</button></form> : <a className="link" href="#/acceso">Inicia sesión para comentar</a>}</div>}
     </article>)}
-    {posts?.length === 0 && <p className="card panel">Aún no hay publicaciones. Comparte la primera experiencia de la comunidad.</p>}
+    {posts?.length === 0 && <p className="card panel">{targetPost ? 'Esta publicación ya no está disponible.' : 'Aún no hay publicaciones. Comparte la primera experiencia de la comunidad.'}</p>}
   </div><aside className="grid gap-4 content-start"><section className="soft-tile panel"><Users size={20} /><h2>{stats ? num(stats.volunteers) : '—'} {stats?.volunteers === 1 ? 'persona' : 'personas'}</h2><p>Se han inscrito a eventos ambientales en Hidalgo.</p></section></aside></div>
 }
