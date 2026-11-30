@@ -40,7 +40,9 @@ select cron.schedule('yoltlalli-event-reminders', '*/10 * * * *', $job$
 $job$);
 ```
 
-Para verificar el flujo completo, activa los recordatorios desde Avisos en un celular y regístrate a un evento activo que empiece en las próximas 24 horas. Cierra la app, espera la ejecución de Cron y abre la notificación para comprobar que lleva al evento. Revisa también que una segunda ejecución omita una entrega que ya quedó marcada como enviada. El horario se calcula en `America/Mexico_City`.
+En el celular, entra a **Avisos → Activar notificaciones** y toca **Mostrar notificación de prueba**. La app genera esta prueba en el dispositivo para comprobar el permiso y la presentación en el centro de notificaciones.
+
+Para comprobar el envío desde Supabase, regístrate a un evento activo que empiece en las próximas 24 horas. Deja la sesión iniciada, cierra la app, espera la ejecución de Cron y abre la notificación para comprobar que lleva al evento. Revisa también que una segunda ejecución omita una entrega que ya quedó marcada como enviada. El horario se calcula en `America/Mexico_City`.
 
 Ejecuta `npm test` con Node 22.18 o posterior para probar el manejo sin conexión y los enlaces de notificación sin depender de Supabase.
 

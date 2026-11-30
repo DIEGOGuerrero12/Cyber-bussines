@@ -1,13 +1,16 @@
 import { supabase } from './supabase'
 
-const publicKey = import.meta.env.VITE_WEB_PUSH_PUBLIC_KEY as string | undefined
+const publicKey = (import.meta.env.VITE_WEB_PUSH_PUBLIC_KEY as string | undefined)?.trim()
 export const canUsePush = () => import.meta.env.PROD && window.isSecureContext &&
   'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window
 
 let registration: Promise<ServiceWorkerRegistration> | undefined
 export function registerWorker() {
   if (!import.meta.env.PROD || !window.isSecureContext || !('serviceWorker' in navigator)) return
-  registration ??= navigator.serviceWorker.register(import.meta.env.BASE_URL + 'sw.js')
+  registration ??= navigator.serviceWorker.register(import.meta.env.BASE_URL + 'sw.js').catch(error => {
+    registration = undefined
+    throw error
+  })
   return registration
 }
 
@@ -59,6 +62,16 @@ export async function disablePush(userId: string) {
 }
 
 export const pushConfigured = Boolean(publicKey)
+
+export async function showDeviceNotification() {
+  if (Notification.permission !== 'granted') throw new Error('Permite las notificaciones en los ajustes de este dispositivo.')
+  const worker = await activeWorker()
+  await worker.showNotification('Yoltlalli · Prueba', {
+    body: 'Este dispositivo puede mostrar notificaciones de Yoltlalli.',
+    icon: new URL('icon-192.png', worker.scope).href,
+    tag: 'yoltlalli-prueba',
+  })
+}
 
 export async function setCommunityPush(enabled: boolean) {
   const sub = await (await activeWorker()).pushManager.getSubscription()
