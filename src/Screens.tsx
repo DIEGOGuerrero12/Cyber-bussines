@@ -1,7 +1,8 @@
 import { InstallApp } from './InstallApp'
 import { lazy, Suspense, useEffect, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
-import { ArrowLeft, ArrowRight, BarChart3, CalendarDays, Check, Eye, Heart, Leaf, Map, MapPin, MessageSquare, Navigation, Plus, Search, Sprout, Trash2, Users } from 'lucide-react'
+import { ArrowLeft, ArrowRight, BarChart3, CalendarDays, Check, Eye, Heart, Leaf, Lock, Map, MapPin, MessageSquare, Navigation, Plus, Search, Sprout, Trash2, Trophy, Users } from 'lucide-react'
+import type { LucideIcon } from 'lucide-react'
 import { categories, dateParts, photo, today } from './data'
 import type { Event } from './data'
 import { inHidalgo, municipalities, searchPlaces, streetViewUrl } from './lib/hidalgo'
@@ -42,7 +43,7 @@ export function Dashboard({ mine, active, me }: { mine: Event[]; active: Event[]
   const upcoming = [...(me.role === 'Ciudadano' ? mine : active)].filter(event => event.status === 'Activo').slice(0, 2)
   return <><div className="section-heading"><div><h1>Hola, {me.name.split(' ')[0]}</h1><p>{me.role === 'Ciudadano' ? 'Estos son los resultados de los eventos en los que participas.' : 'Consulta tus eventos y los resultados ambientales registrados.'}</p></div><span className="badge">{me.role}</span></div>
     <Metrics items={[{ label: 'Plantas registradas', value: num(total('plants')), icon: Sprout }, { label: 'Superficie registrada', value: num(total('area')) + ' m²', icon: Map }, { label: 'Residuos registrados', value: num(total('waste')) + ' kg', icon: Trash2 }, { label: me.role === 'Ciudadano' ? 'Eventos inscritos' : 'Eventos propios', value: mine.length, icon: CalendarDays }]} />
-    <div className="dashboard-grid mt-6"><section className="card panel"><div className="section-heading"><div><span className="eyebrow">Agenda</span><h2>{me.role === 'Ciudadano' ? 'Tus próximos eventos' : 'Próximos eventos'}</h2></div><a href="#/eventos">Ver todos</a></div>
+    {me.role === 'Ciudadano' && <Achievements mine={mine} />}<div className="dashboard-grid mt-6"><section className="card panel"><div className="section-heading"><div><span className="eyebrow">Agenda</span><h2>{me.role === 'Ciudadano' ? 'Tus próximos eventos' : 'Próximos eventos'}</h2></div><a href="#/eventos">Ver todos</a></div>
       <div className="grid gap-3">{upcoming.map(event => <EventCard key={event.id} event={event} compact />)}{!upcoming.length && <p>No tienes eventos próximos. <a className="link" href="#/eventos">Explora los eventos disponibles</a>.</p>}</div></section>
     <section className="card panel community-callout"><span className="tile-icon"><Users size={19} /></span><h2>Conecta con tu comunidad</h2><p>Comparte experiencias y encuentra personas que cuidan el entorno de tu municipio.</p><a className="button light mt-6 w-full" href="#/comunidad">Explorar comunidad</a></section></div>
     <div className="event-grid mt-6">{([[Search, 'Explorar eventos', 'eventos'], [Map, 'Consultar el mapa', 'mapa'], [MessageSquare, 'Comunidad', 'comunidad']] as const).map(([Icon, title, url]) => <a className="card panel icon-line" href={'#/' + url} key={url}><span className="tile-icon"><Icon size={18} /></span>{title}<ArrowRight className="ml-auto" size={16} /></a>)}</div>
@@ -258,3 +259,38 @@ export function Community({ posts, me, stats, reload, notify, targetPost, target
     {posts?.length === 0 && <p className="card panel">{targetPost ? 'Esta publicación ya no está disponible.' : 'Aún no hay publicaciones. Comparte la primera experiencia de la comunidad.'}</p>}
   </div><aside className="grid gap-4 content-start"><section className="soft-tile panel"><Users size={20} /><h2>{stats ? num(stats.volunteers) : '—'} {stats?.volunteers === 1 ? 'persona' : 'personas'}</h2><p>Se han inscrito a eventos ambientales en Hidalgo.</p></section></aside></div>
 }
+
+/* ───────────── Logros ───────────── */
+type Achievement = { id: string; title: string; text: string; icon: LucideIcon; value: number; goal: number }
+
+function achievementsFor(mine: Event[]): Achievement[] {
+  const finished = mine.filter(event => event.status === 'Finalizado').length
+  const towns = new Set(mine.map(event => event.town).filter(Boolean)).size
+  const kinds = new Set(mine.map(event => event.category)).size
+  return [
+    { id: 'primero', title: 'Primer paso', text: 'Inscríbete a tu primer evento.', icon: Sprout, value: mine.length, goal: 1 },
+    { id: 'constante', title: 'Constante', text: 'Inscríbete a 3 eventos.', icon: CalendarDays, value: mine.length, goal: 3 },
+    { id: 'comprometido', title: 'Voluntariado comprometido', text: 'Participa en 5 eventos finalizados.', icon: Check, value: finished, goal: 5 },
+    { id: 'explorador', title: 'Explorador', text: 'Participa en eventos de 3 municipios.', icon: Map, value: towns, goal: 3 },
+    { id: 'versatil', title: 'Versátil', text: 'Prueba 3 tipos de actividad distintos.', icon: Leaf, value: kinds, goal: 3 },
+    { id: 'guardian', title: 'Guardián de Hidalgo', text: 'Inscríbete a 10 eventos.', icon: Trophy, value: mine.length, goal: 10 },
+  ]
+}
+
+function Achievements({ mine }: { mine: Event[] }) {
+  const list = achievementsFor(mine)
+  const unlocked = list.filter(item => item.value >= item.goal).length
+  return <section className="card panel mt-6" aria-labelledby="logros-titulo">
+    <div className="section-heading"><div><span className="eyebrow">Tu trayectoria</span><h2 id="logros-titulo">Logros</h2></div><span className="badge">{unlocked} de {list.length}</span></div>
+    <div className="achievement-grid">{list.map(({ id, title, text, icon: Icon, value, goal }) => {
+      const done = value >= goal
+      return <article key={id} className={'achievement ' + (done ? 'done' : 'locked')}>
+        <span className="tile-icon">{done ? <Icon size={20} /> : <Lock size={18} />}</span>
+        <div><strong>{title}</strong><p>{text}</p>
+          <progress aria-label={'Progreso de ' + title} max={goal} value={Math.min(value, goal)} />
+          <small>{done ? '¡Conseguido!' : `${value} de ${goal}`}</small></div>
+      </article>
+    })}</div>
+  </section>
+}
+
