@@ -4,13 +4,15 @@ import { longDate } from './data'
 import * as api from './lib/api'
 import type { BreakdownRow, CertificateCheck, PendingMeasurement, Profile, Stats } from './lib/api'
 import { ErrorState, Loading, StatusBadge } from './ui'
+import { StatusPill } from './Needs'
+import type { Need } from './lib/needsApi'
 
 type Notify = (text: string, kind?: 'ok' | 'error') => void
 const failure = (problem: unknown) => problem instanceof Error ? problem.message : 'Ocurrió un error inesperado.'
 const num = (value: number | null) => value == null ? '—' : value.toLocaleString('es-MX')
 
 /* ───────────── Bandeja del administrador ───────────── */
-export function AdminPanel({ notify, onChanged }: { notify: Notify; onChanged: () => void }) {
+export function AdminPanel({ notify, onChanged, needs }: { notify: Notify; onChanged: () => void; needs: Need[] }) {
   const [queue, setQueue] = useState<{ orgs: Profile[]; measurements: PendingMeasurement[] } | null>(null)
   const [failed, setFailed] = useState(false)
   const [notes, setNotes] = useState<Record<string, string>>({})
@@ -24,6 +26,11 @@ export function AdminPanel({ notify, onChanged }: { notify: Notify; onChanged: (
   if (!queue) return <Loading />
   const age = (iso: string) => { const days = Math.floor((Date.now() - new Date(iso).getTime()) / 864e5); return days <= 0 ? 'hoy' : `hace ${days} d` }
   return <><div className="section-heading"><div><h1>Revisión administrativa</h1><p>Aprueba organizaciones y verifica mediciones. Al aprobar una medición, el indicador público se actualiza una sola vez.</p></div></div>
+    <section className="card panel mb-5"><h2>Reportes ciudadanos por atender <span className="badge">{needs.filter(n => n.status === 'pendiente' || n.status === 'resultado' || (!n.coordinatorId && n.offers.some(o => o.mode === 'coordinar' && o.status === 'propuesta'))).length}</span></h2>
+      <div className="grid gap-2 mt-3">{needs.filter(n => n.status === 'pendiente').map(n => <a key={n.id} className="pending-row" href={'#/necesidad/' + n.folio}><StatusPill status={n.status} /><span>Publicar o rechazar: {n.title} · {n.town}</span></a>)}
+        {needs.filter(n => !n.coordinatorId && n.offers.some(o => o.mode === 'coordinar' && o.status === 'propuesta')).map(n => <a key={n.id} className="pending-row" href={'#/necesidad/' + n.folio}><StatusPill status={n.status} /><span>Confirmar quién coordina: {n.title}</span></a>)}
+        {needs.filter(n => n.status === 'resultado').map(n => <a key={n.id} className="pending-row" href={'#/necesidad/' + n.folio}><StatusPill status={n.status} /><span>Revisar resultado: {n.title}</span></a>)}
+        {!needs.some(n => n.status === 'pendiente' || n.status === 'resultado' || (!n.coordinatorId && n.offers.some(o => o.mode === 'coordinar' && o.status === 'propuesta'))) && <p className="muted">No hay reportes pendientes.</p>}</div></section>
     <section className="card panel mb-5"><h2>Organizaciones pendientes <span className="badge">{queue.orgs.length}</span></h2>
       <div className="grid gap-3 mt-3">{queue.orgs.map(org => <article className="queue-item" key={org.id}><div><strong>{org.organization || 'Sin nombre de organización'}</strong><small>{org.role} · {org.name}</small></div>
         <input aria-label="Motivo" placeholder="Motivo (obligatorio si rechazas)" value={note(org.id)} onChange={e => setNotes({ ...notes, [org.id]: e.target.value })} />

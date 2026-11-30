@@ -30,6 +30,7 @@
   plan?: unknown
   planVersion?: number
   sourcePostId?: string
+  needId?: string
 }
 
 export const activities = ['Evaluación del predio', 'Plantación', 'Riego', 'Revisión de supervivencia', 'Mantenimiento', 'Limpieza', 'Conservación', 'Otra']

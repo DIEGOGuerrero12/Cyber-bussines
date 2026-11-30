@@ -55,14 +55,14 @@ type EventRow = {
   id: string; organizer_id: string | null; title: string; category: string; organization: string | null; description: string | null; goal: string | null
   town: string; location: string | null; lat: number | null; lng: number | null; event_date: string | null; event_time: string | null; end_time: string | null; capacity: number
   materials: string | null; image_url: string | null; status: Event['status']; project_id: string | null; activity: string; support_type: string
-  instructions: string | null; is_demo: boolean; plan: unknown; plan_version: number | null; source_post_id: string | null
+  instructions: string | null; is_demo: boolean; plan: unknown; plan_version: number | null; source_post_id: string | null; need_id: string | null
 }
 const toEvent = (row: EventRow, joined: number): Event => ({
   id: row.id, organizerId: row.organizer_id, title: row.title, category: row.category, town: row.town, date: row.event_date ?? '', time: (row.event_time ?? '').slice(0, 5), endTime: (row.end_time ?? '').slice(0, 5),
   image: row.image_url || defaultImage(row.category), joined, capacity: row.capacity, plants: 0, survivors: 0, area: 0, waste: 0,
   status: row.status, description: row.description ?? undefined, organization: row.organization ?? undefined, goal: row.goal ?? undefined,
   materials: row.materials ?? undefined, location: row.location ?? undefined, lat: row.lat, lng: row.lng, projectId: row.project_id, activity: row.activity,
-  support: row.support_type, instructions: row.instructions ?? undefined, isDemo: row.is_demo, plan: row.plan ?? undefined, planVersion: row.plan_version ?? undefined, sourcePostId: row.source_post_id ?? undefined,
+  support: row.support_type, instructions: row.instructions ?? undefined, isDemo: row.is_demo, plan: row.plan ?? undefined, planVersion: row.plan_version ?? undefined, sourcePostId: row.source_post_id ?? undefined, needId: row.need_id ?? undefined,
 })
 
 export async function loadEvents(): Promise<Event[]> {
@@ -77,14 +77,14 @@ export async function loadEvents(): Promise<Event[]> {
 }
 
 export type EventInput = Pick<Event, 'title' | 'category' | 'town' | 'date' | 'time' | 'capacity' | 'status' | 'lat' | 'lng' | 'activity' | 'support'> &
-  Partial<Pick<Event, 'organization' | 'description' | 'goal' | 'materials' | 'location' | 'image' | 'endTime' | 'instructions' | 'projectId' | 'plan' | 'planVersion' | 'sourcePostId'>>
+  Partial<Pick<Event, 'organization' | 'description' | 'goal' | 'materials' | 'location' | 'image' | 'endTime' | 'instructions' | 'projectId' | 'plan' | 'planVersion' | 'sourcePostId' | 'needId'>>
 
 export async function saveEvent(input: EventInput, organizerId: string, id?: string): Promise<string> {
   const row = {
     title: input.title, category: input.category, organization: input.organization || null, description: input.description || null, goal: input.goal || null,
     town: input.town, location: input.location || null, lat: input.lat, lng: input.lng, event_date: input.date || null, event_time: input.time || null, end_time: input.endTime || null,
     capacity: input.capacity, materials: input.materials || null, image_url: input.image || null, status: input.status, project_id: input.projectId || null,
-    activity: input.activity, support_type: input.support, instructions: input.instructions || null, plan: input.plan ?? null, plan_version: input.planVersion ?? null, source_post_id: input.sourcePostId || null,
+    activity: input.activity, support_type: input.support, instructions: input.instructions || null, plan: input.plan ?? null, plan_version: input.planVersion ?? null, source_post_id: input.sourcePostId || null, need_id: input.needId || null,
   }
   if (id) { fail((await supabase.from('events').update(row).eq('id', id)).error); return id }
   const { data, error } = await supabase.from('events').insert({ ...row, organizer_id: organizerId }).select('id').single()
