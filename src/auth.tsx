@@ -16,6 +16,7 @@ type Auth = {
   signOut: () => Promise<void>
   sendReset: (email: string) => Promise<void>
   setPassword: (password: string) => Promise<void>
+  reloadProfile: () => Promise<void>
 }
 
 const Ctx = createContext<Auth>(null!)
@@ -76,6 +77,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return data.session ? 'ready' : 'confirm'
     },
     async signOut() { await supabase.auth.signOut(); setProfile(null) },
+    async reloadProfile() { const id = session?.user.id; if (!id) return; const fresh = await loadProfile(id); if (fresh) setProfile(fresh) },
     async sendReset(email) {
       const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), { redirectTo: location.origin + location.pathname })
       if (error) throw new Error(friendly(error.message))

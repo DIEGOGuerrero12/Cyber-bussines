@@ -73,3 +73,11 @@ Sin la función desplegada el asistente sigue calculando y muestra un aviso en l
 
 ## Pruebas
 `npm test` (sin red) y, contra tu Supabase: `node --env-file=.env scripts/e2e.mjs` y `node --env-file=.env scripts/e2e-projects.mjs`.
+
+## Planes y modelo de negocio
+Los planes (Comunidad, Empresa, Institución) están documentados en [docs/PLANES.md](docs/PLANES.md) y en la página `#/planes`.
+Son **solo documentación**: en la aplicación no hay cobro ni límites y cualquier cuenta tiene todos los beneficios.
+
+## Pruebas de punta a punta (contra tu Supabase)
+`scripts/e2e.mjs`, `e2e-projects.mjs`, `e2e-needs.mjs`, `e2e-moderation.mjs`, `e2e-reports.mjs` y `e2e-queries.mjs`.
+Las que necesitan administrador reciben `E2E_ADMIN_EMAIL` y `E2E_ADMIN_PASSWORD`. La migración `010` agrega check-in por QR, grupos, reportes con folio y perfil público.

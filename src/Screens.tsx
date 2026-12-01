@@ -18,6 +18,9 @@ import * as api from './lib/api'
 import type { AttendeeRow, CertificateRow, EventInput, LogEntry, Measurement, Post, PostKind, Profile, Project, Stats, Task } from './lib/api'
 import { Brand, Category, DemoBadge, ErrorState, EventCard, Loading, Metrics, ModerationBar, StatusBadge, go, linkToEvent, timeAgo } from './ui'
 import * as mod from './lib/moderation'
+import * as extras from './lib/extrasApi'
+import { CheckinPanel, download } from './Reports'
+import { attendanceCsv, groupSummary } from './lib/reports'
 import type { EventComment } from './lib/moderation'
 
 type Notify = (text: string, kind?: 'ok' | 'error') => void
@@ -31,7 +34,7 @@ export function Landing({ events, needs, stats, state, retry, signedIn, canCreat
   const v = (n: number | undefined, suffix = '') => n === undefined ? '—' : num(n) + suffix
   const survival = stats && stats.reviewed > 0 ? Math.round(stats.alive / stats.reviewed * 100) + '%' : 'Sin datos'
   return <>
-    <header className="public-header"><div className="wrap public-nav"><Brand /><nav aria-label="Navegación pública"><a href="#/necesidades">Necesidades</a><a href="#/eventos">Jornadas</a><a href="#/proyectos">Proyectos</a><a href="#/inicio/impacto">Nuestro impacto</a><a href="#/mapa">Mapa ambiental</a></nav><div className="flex items-center gap-3">{signedIn ? <a href="#/resumen" className="login-link">Mi espacio</a> : <a href="#/acceso" className="login-link">Iniciar sesión</a>}{(canCreate || !signedIn) && <a className="button light" href={create}>Crear jornada</a>}</div></div></header>
+    <header className="public-header"><div className="wrap public-nav"><Brand /><nav aria-label="Navegación pública"><a href="#/necesidades">Necesidades</a><a href="#/eventos">Jornadas</a><a href="#/planes">Planes</a><a href="#/proyectos">Proyectos</a><a href="#/inicio/impacto">Nuestro impacto</a><a href="#/mapa">Mapa ambiental</a></nav><div className="flex items-center gap-3">{signedIn ? <a href="#/resumen" className="login-link">Mi espacio</a> : <a href="#/acceso" className="login-link">Iniciar sesión</a>}{(canCreate || !signedIn) && <a className="button light" href={create}>Crear jornada</a>}</div></div></header>
     <section className="hero"><div className="wrap hero-grid"><div className="hero-copy"><span className="hero-tag"><span />Acciones locales, impacto que perdura</span><h1>¿Qué necesita<br />tu <em>comunidad</em>?</h1><p>Reporta lo que observas en tu colonia, ofrece apoyo y sigue cada caso hasta que se resuelva.</p><div className="flex flex-wrap gap-3"><a className="button light" href="#/reportar"><Megaphone size={17} />Reportar una necesidad</a><a className="button on-dark" href="#/necesidades"><Search size={17} />Ver dónde apoyar</a></div><p className="hero-sub"><a href="#/eventos">¿Buscas una jornada este fin de semana? Explora las jornadas</a>{(canCreate || !signedIn) && <> · <a href={create}>Crear jornada</a></>}</p><InstallApp /></div></div></section>
     <div id="impacto" className="public-metrics"><div className="wrap"><Metrics items={[
       { label: 'Ejemplares plantados', value: v(stats?.planted), icon: Sprout, note: 'Verificados', href: '#/indicadores/plantacion' },
@@ -48,14 +51,14 @@ export function Landing({ events, needs, stats, state, retry, signedIn, canCreat
       { title: 'Participa', icon: Users, text: 'Inscríbete, conoce las indicaciones y coordina tu asistencia.' },
       { title: 'Genera impacto', icon: BarChart3, text: 'Cada medición se verifica y construye un historial ambiental que se puede comprobar.' },
     ].map(({ title, icon: Icon, text }) => <article className="card process-card" key={title}><span className="tile-icon solid"><Icon size={20} /></span><h3>{title}</h3><p>{text}</p></article>)}</div></div></section>
-    <footer><div className="wrap footer-grid"><div><Brand /><p>Una red de colaboración para conservar la riqueza natural de Hidalgo.</p></div><div><strong>Plataforma</strong><a href="#/eventos">Explorar jornadas</a><a href="#/proyectos">Proyectos</a><a href="#/mapa">Mapa ambiental</a><a href="#/comunidad">Comunidad</a></div><div><strong>Contacto</strong><p>Hidalgo, México</p></div><small>© {new Date().getFullYear()} Yoltlalli Hidalgo.</small></div></footer>
+    <footer><div className="wrap footer-grid"><div><Brand /><p>Una red de colaboración para conservar la riqueza natural de Hidalgo.</p></div><div><strong>Plataforma</strong><a href="#/eventos">Explorar jornadas</a><a href="#/proyectos">Proyectos</a><a href="#/mapa">Mapa ambiental</a><a href="#/comunidad">Comunidad</a><a href="#/planes">Planes</a></div><div><strong>Contacto</strong><p>Hidalgo, México</p></div><small>© {new Date().getFullYear()} Yoltlalli Hidalgo.</small></div></footer>
   </>
 }
 
 /* ───────────── Resumen por perfil ───────────── */
-type DashProps = { me: Profile; mine: Event[]; published: Event[]; projects: Project[]; tasks: Task[]; returned: Measurement[]; certificates: CertificateRow[]; adminPending: number; needs: Need[] }
+type DashProps = { hours: number; me: Profile; mine: Event[]; published: Event[]; projects: Project[]; tasks: Task[]; returned: Measurement[]; certificates: CertificateRow[]; adminPending: number; needs: Need[] }
 
-export function Dashboard({ me, mine, published, projects, tasks, returned, certificates, adminPending, needs }: DashProps) {
+export function Dashboard({ hours, me, mine, published, projects, tasks, returned, certificates, adminPending, needs }: DashProps) {
   const first = me.name.split(' ')[0]
   const upcoming = (list: Event[]) => list.filter(e => e.status === 'Activo' && e.date >= today()).sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time))
   if (api.isAdmin(me)) return <><div className="section-heading"><div><h1>Hola, {first}</h1><p>Tu bandeja de revisión.</p></div><span className="badge">Administrador</span></div>
@@ -87,6 +90,7 @@ export function Dashboard({ me, mine, published, projects, tasks, returned, cert
   const openTasks = tasks.filter(t => t.status !== 'atendida').slice(0, 3)
   const titleOf = (id: string) => projects.find(p => p.id === id)?.title ?? ''
   return <><div className="section-heading"><div><h1>Hola, {first}</h1><p>Tu próxima jornada y cómo seguir ayudando.</p></div><span className="badge">{me.role}</span></div>
+    <p className="hours-chip"><Award size={16} /> Horas de voluntariado verificadas: <strong>{hours}</strong></p>
     <section className="card panel next-card">{next ? <><span className="eyebrow">Tu próxima jornada</span><h2>{next.title}</h2><p className="my-2"><strong>{longDate(next.date)}</strong> · {schedule(next)}</p>
       <ul className="plain"><li><MapPin size={15} className="inline" /> Punto de encuentro: {next.location || next.town}</li>{next.materials && <li>Lleva: {next.materials.replace(/\n/g, ', ')}</li>}{next.instructions && <li>Indicaciones: {next.instructions}</li>}</ul>
       <div className="flex flex-wrap gap-2 mt-3"><a className="button primary" href={linkToEvent(next)}>Ver indicaciones</a><a className="button outline" href={linkToEvent(next)}>Cancelar mi lugar</a></div></> : <><h2>Aún no tienes jornadas</h2><p className="my-2">Elige una jornada y apártate un lugar.</p><a className="button primary" href="#/eventos">Explorar jornadas</a></>}</section>
@@ -121,6 +125,8 @@ export function Explore({ events, projects, needs, verifiedProjects, map, filter
   const intents: [Filters['intent'], string][] = [['weekend', 'Este fin de semana'], ['spots', 'Con lugares disponibles'], ['maintenance', 'Necesita apoyo de mantenimiento']]
   const sites = useMemo(() => mode !== 'jornadas' ? [] : Array.from(new Set(filtered.map(e => e.projectId).filter(Boolean))).map(id => projects.find(p => p.id === id)).filter((p): p is Project => Boolean(p)).map(p => ({ lat: p.lat, lng: p.lng, title: p.title })), [filtered, projects, mode])
   const dirty = Boolean(query || town || category || month || status || intent)
+  // Organizaciones verificadas: su pin se destaca y muestra su logotipo.
+  const featured = useMemo(() => Object.fromEntries(filtered.flatMap(event => { const project = projects.find(item => item.id === event.projectId); return project?.ownerStatus === 'aprobada' && !project.isDemo ? [[event.id, project.ownerLogo]] : [] })) as Record<string, string>, [filtered, projects])
 
   // Marcadores de necesidades y de resultados (globo y marca de verificación).
   const openNeeds = useMemo(() => needs.filter(need => !['pendiente', 'rechazada'].includes(need.status) && (!town || need.town === town)), [needs, town])
@@ -154,9 +160,10 @@ export function Explore({ events, projects, needs, verifiedProjects, map, filter
         {mode === 'necesidades' && openNeeds.map(need => <button type="button" key={need.id} className={'card map-need ' + (need.id === selected ? 'on' : '')} onClick={() => setSelected(need.id)}><strong>{need.title}</strong><small>{need.town} · {statusLabel[need.status]}</small></button>)}
         {mode === 'resultados' && markers.map(item => <button type="button" key={item.id} className={'card map-need ' + (item.id === selected ? 'on' : '')} onClick={() => setSelected(item.id)}><strong>{item.title}</strong><small>Resultado documentado</small></button>)}
         {!listCount && <p className="card panel">{mode === 'necesidades' ? 'No hay reportes públicos en esta zona.' : mode === 'resultados' ? 'Todavía no hay resultados verificados para mostrar.' : 'No hay jornadas con esos filtros.'}</p>}</div></section>
-      <section className="map-wrap"><MapView className="map-board" label="Mapa ambiental de Hidalgo" events={mode === 'jornadas' ? filtered : undefined} sites={sites} markers={markers} selectedId={mode === 'jornadas' ? current?.id : undefined} onSelect={setSelected} selectedMarker={selected} onMarker={setSelected} />
+      <section className="map-wrap"><MapView className="map-board" label="Mapa ambiental de Hidalgo" events={mode === 'jornadas' ? filtered : undefined} featured={featured} sites={sites} markers={markers} selectedId={mode === 'jornadas' ? current?.id : undefined} onSelect={setSelected} selectedMarker={selected} onMarker={setSelected} />
         <div className="map-legend card">{mode === 'jornadas' && <>{categories.map((item, index) => <span key={item}><i className={'dot pin-' + index} />{item}</span>)}<span><i className="dot site" />Proyecto</span></>}{mode === 'necesidades' && <span><i className="dot glyph-need" />Reporte ciudadano</span>}{mode === 'resultados' && <span><i className="dot glyph-result" />Resultado verificado</span>}</div>
         {mode === 'jornadas' && current && <div className="map-popup card"><EventCard event={current} compact />
+          {(() => { const owner = projects.find(item => item.id === current.projectId); return owner && owner.ownerStatus === 'aprobada' && owner.ownerId ? <a className="org-line" href={'#/organizacion/' + owner.ownerId}>{owner.ownerLogo && <img src={owner.ownerLogo} alt="" />}<span><ShieldCheck size={13} className="inline" /> {owner.ownerName} · organización verificada</span></a> : null })()}
           <ul className="plain mt-2"><li><CalendarDays size={14} className="inline" /> {longDate(current.date)} · {schedule(current)}</li><li><MapPin size={14} className="inline" /> {current.location || 'Punto de reunión por confirmar'}</li><li><Users size={14} className="inline" /> {spotsLeft(current) ? `Quedan ${spotsLeft(current)} lugares` : 'Sin lugares'}</li></ul>
           <div className="flex gap-2 mt-2"><a className="button primary flex-1" href={linkToEvent(current)}>{enrolled.includes(current.id) ? 'Ver mi inscripción' : spotsLeft(current) ? 'Inscribirme' : 'Ver detalles'}</a>{current.lat != null && current.lng != null && <a className="button outline" target="_blank" rel="noopener noreferrer" href={streetViewUrl(current.lat, current.lng)} aria-label="Abrir Street View en una pestaña nueva"><Eye size={16} />Street View</a>}</div></div>}
         {mode !== 'jornadas' && pickedNeed && <div className="map-popup card"><strong>{pickedNeed.title}</strong><p className="muted">{pickedNeed.town} · {statusLabel[pickedNeed.status]}</p><p className="coverage-line my-2">{headline(pickedNeed.items, pickedNeed.offers)}</p>
@@ -261,10 +268,23 @@ export function MyEvents({ events, favorites, tracking, canCreate, initialTab, o
   </>
 }
 
+
+/** Botón de inscripción: pide, de forma opcional, el grupo o equipo y la matrícula (útil para escuelas y empresas). */
+function EnrollBox({ label, disabled, signedIn, onEnroll }: { label: string; disabled: boolean; signedIn: boolean; onEnroll: (extra?: { group?: string; memberCode?: string }) => void }) {
+  const [open, setOpen] = useState(false)
+  const [group, setGroup] = useState('')
+  const [code, setCode] = useState('')
+  if (!open) return <button className="button primary w-full mt-4" disabled={disabled} onClick={() => signedIn ? setOpen(true) : onEnroll()}>{label}</button>
+  return <form className="grid gap-2 mt-4" onSubmit={e => { e.preventDefault(); onEnroll({ group, memberCode: code }); setOpen(false) }}>
+    <label className="grid gap-1 text-sm font-semibold">Grupo, equipo o sucursal (opcional)<input value={group} onChange={e => setGroup(e.target.value)} maxLength={80} placeholder="Ej. Ecología 3A" /></label>
+    <label className="grid gap-1 text-sm font-semibold">Matrícula o ID (opcional)<input value={code} onChange={e => setCode(e.target.value)} maxLength={40} placeholder="Ej. 1723110020" /></label>
+    <button className="button primary">Confirmar inscripción</button><button type="button" className="button outline" onClick={() => setOpen(false)}>Cancelar</button></form>
+}
+
 /* ───────────── Detalle de la jornada ───────────── */
 type DetailProps = {
   event: Event; events: Event[]; project?: Project; me: Profile | null; enrolled: boolean; favorite: boolean; impact: boolean; notify: Notify
-  onEnroll: () => void; onFavorite: () => void; onFinish: () => Promise<void>
+  onEnroll: (extra?: { group?: string; memberCode?: string }) => void; onFavorite: () => void; onFinish: () => Promise<void>
 }
 
 export function Detail({ event, events, project, me, enrolled, favorite, impact, notify, onEnroll, onFavorite, onFinish }: DetailProps) {
@@ -305,7 +325,7 @@ export function Detail({ event, events, project, me, enrolled, favorite, impact,
       {enrolled && <section className="card panel confirm-card" aria-live="polite"><span className="badge verified"><Check size={13} />Tu lugar está confirmado</span><h2>Lo que necesitas saber</h2>
         <ul className="plain"><li><CalendarDays size={15} className="inline" /> <strong>{longDate(event.date)}</strong> · {schedule(event)}</li><li><MapPin size={15} className="inline" /> Punto de reunión: {event.location || event.town}</li><li><Leaf size={15} className="inline" /> Materiales: {event.materials ? event.materials.replace(/\n/g, ', ') : 'Guantes, gorra, agua y calzado de campo.'}</li>{event.instructions && <li>Indicaciones de la organización: {event.instructions}</li>}</ul>
         {certificate && <p><Award size={15} className="inline" /> Tu constancia: <a className="link" href={'#/verificar/' + certificate.folio}>{certificate.folio}</a></p>}
-        <p className="muted">¿No puedes asistir? Cancela tu lugar para liberarlo a otra persona.</p><button className="button outline" onClick={onEnroll}>Cancelar mi inscripción</button></section>}
+        <p className="muted">¿No puedes asistir? Cancela tu lugar para liberarlo a otra persona.</p><button className="button outline" onClick={() => onEnroll()}>Cancelar mi inscripción</button></section>}
       <section className="card panel"><h2>Sobre esta jornada</h2><p className="my-4">{event.description || 'Jornada comunitaria de ' + event.activity.toLowerCase() + ' en ' + event.town + '. Consulta las indicaciones y documenta los resultados con el equipo organizador.'}</p><div className="detail-tiles">{[
         ['Objetivo', event.goal || 'Cuidar y recuperar espacios naturales.'],
         ['Organiza', event.organization || 'Red ambiental comunitaria de Hidalgo'],
@@ -322,15 +342,18 @@ export function Detail({ event, events, project, me, enrolled, favorite, impact,
             {logs === null ? <Loading /> : logs.length ? <ul className="log-list">{logs.map(log => <li key={log.id}><p>{log.note}</p><small>{log.author} · {timeAgo(log.createdAt)}</small></li>)}</ul> : <p className="muted">Todavía no hay notas en la bitácora.</p>}</div>}
       </section>
       {event.status !== 'Borrador' && <EventComments event={event} me={me} owner={owner} enrolled={enrolled} notify={notify} />}
+      {owner && event.status === 'Activo' && <CheckinPanel event={event} notify={notify} />}
       {owner && attendees && <section className="card panel"><h2>Asistencia</h2><p className="muted my-2">Inscripción, asistencia registrada y asistencia confirmada son cosas distintas. La constancia se emite al confirmar.</p>
-        <div className="grid gap-2">{attendees.map(row => <div className="queue-item" key={row.userId}><div><strong>{row.name}</strong><small>{row.attendance === 'inscrito' ? 'Inscrito' : row.attendance === 'registrada' ? 'Asistencia registrada' : 'Asistencia confirmada'}</small></div>
+        <div className="flex flex-wrap gap-2 mb-3"><button className="button outline" onClick={async () => { if (!window.confirm('Se confirmará la asistencia de todas las personas con asistencia registrada y se emitirán sus constancias. ¿Continuar?')) return; try { const count = await extras.confirmAllRegistered(event.id); setAttendees(await api.loadAttendees(event.id)); notify(count ? `Se confirmaron ${count} asistencias.` : 'No había asistencias registradas por confirmar.') } catch (problem) { notify(failure(problem), 'error') } }}><Check size={16} />Confirmar a todas las registradas</button><button className="button outline" onClick={() => download(`asistencia-${event.id.slice(0, 8)}.csv`, attendanceCsv(attendees, event))}>Exportar asistencia (CSV)</button><a className="button outline" href={'#/constancias/' + event.id}><Award size={16} />Constancias en lote</a></div>
+        {attendees.some(row => row.group) && <div className="group-chips">{groupSummary(attendees).map(item => <span className="chip" key={item.group}>{item.group}: {item.confirmed} de {item.enrolled} confirmadas</span>)}</div>}
+        <div className="grid gap-2">{attendees.map(row => <div className="queue-item" key={row.userId}><div><strong>{row.name}</strong><small>{row.attendance === 'inscrito' ? 'Inscrito' : row.attendance === 'registrada' ? 'Asistencia registrada' : 'Asistencia confirmada'}</small>{(row.group || row.memberCode) && <small>{row.group ? 'Grupo: ' + row.group : ''}{row.group && row.memberCode ? ' · ' : ''}{row.memberCode ? 'Matrícula: ' + row.memberCode : ''}</small>}</div>
           <div className="flex flex-wrap gap-2">{row.attendance === 'inscrito' && <button className="button outline" onClick={() => void mark(row, 'registrada')}>Registrar asistencia</button>}{row.attendance === 'registrada' && <><button className="button primary" onClick={() => void mark(row, 'confirmada')}>Confirmar asistencia</button><button className="button outline" onClick={() => void mark(row, 'inscrito')}>Deshacer</button></>}<button className="button outline danger" onClick={() => void remove(row)}>Quitar de la jornada</button></div></div>)}{!attendees.length && <p className="muted">Todavía no hay inscripciones.</p>}</div>
         {event.status === 'Activo' && <button className="button outline mt-4" onClick={() => { if (window.confirm('Al finalizar la jornada se cerrarán las inscripciones. ¿Continuar?')) void onFinish() }}>Finalizar jornada</button>}</section>}
       <section className="card panel"><div className="section-heading"><h2>Ubicación</h2>{located && <div className="flex flex-wrap gap-2"><a className="button outline" target="_blank" rel="noopener noreferrer" href={streetViewUrl(event.lat!, event.lng!)}><Eye size={16} />Street View</a><a className="button outline" target="_blank" rel="noopener noreferrer" href={`https://www.openstreetmap.org/directions?to=${event.lat}%2C${event.lng}`}><Navigation size={16} />Cómo llegar</a></div>}</div>
         {located ? <MapView className="map-board location-board" label={'Punto de reunión de ' + event.title} point={{ lat: event.lat!, lng: event.lng! }} sites={project ? [{ lat: project.lat, lng: project.lng, title: project.title }] : undefined} /> : <p className="muted">La organización aún no marcó el punto de reunión.</p>}<p className="mt-3"><strong>Punto de reunión:</strong> {event.location || event.town}, Hidalgo{project ? <span className="muted"> · El círculo marca el sitio del proyecto.</span> : null}</p></section>
     </div>
     <aside className="card panel capacity"><small>Lugares disponibles</small><div className="flex items-end justify-between gap-2"><strong>{left}</strong><small>de {event.capacity} personas</small></div><progress aria-label="Cupo ocupado" max={event.capacity} value={event.joined} />
-      {owner ? <p className="notice mt-4">Eres la persona organizadora de esta jornada.</p> : !enrolled && <button className="button primary w-full mt-4" onClick={onEnroll} disabled={Boolean(me) && (!left || event.status !== 'Activo' || past)}>{enrollLabel}</button>}
+      {owner ? <p className="notice mt-4">Eres la persona organizadora de esta jornada.</p> : !enrolled && <EnrollBox label={enrollLabel} signedIn={Boolean(me)} onEnroll={onEnroll} disabled={Boolean(me) && (!left || event.status !== 'Activo' || past)} />}
       <div className="share"><strong>Comparte esta jornada</strong><div className="flex flex-wrap gap-2"><button className="button outline" onClick={async () => { try { await navigator.clipboard.writeText(new URL(linkToEvent(event), location.href).href); setCopyStatus('Enlace copiado') } catch { setCopyStatus('No se pudo copiar. Usa la dirección del navegador.') } }}>Copiar enlace</button><button className="button outline" aria-label={favorite ? 'Quitar de favoritos' : 'Guardar como favorito'} aria-pressed={favorite} onClick={onFavorite}><Heart size={17} fill={favorite ? 'currentColor' : 'none'} /></button></div><small aria-live="polite">{copyStatus}</small></div></aside></div>
   </>
 }

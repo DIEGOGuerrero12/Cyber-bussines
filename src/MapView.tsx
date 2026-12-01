@@ -18,6 +18,8 @@ type Props = {
   /** Necesidades y resultados (distintos de las jornadas por icono y color). */
   markers?: { id: string; lat: number; lng: number; kind: 'need' | 'result'; title: string }[]
   selectedMarker?: string
+  /** Jornadas de organizaciones verificadas: id de la jornada → logotipo (puede ir vacío). */
+  featured?: Record<string, string>
   onMarker?: (id: string) => void
   className?: string
   label: string
@@ -36,9 +38,16 @@ const siteIcon = L.divIcon({ className: '', html: '<span class="site-pin"></span
 const NO_EVENTS: Event[] = []
 const NO_MARKERS: NonNullable<Props['markers']> = []
 const glyphIcon = (kind: 'need' | 'result', selected: boolean) => L.divIcon({ className: '', html: `<span class="glyph glyph-${kind}${selected ? ' pin-on' : ''}">${kind === 'need' ? '!' : '✓'}</span>`, iconSize: [34, 34], iconAnchor: [17, 17] })
+const NO_FEATURED: Record<string, string> = {}
+const featuredIcon = (category: string, selected: boolean, logo: string) => {
+  const pin = document.createElement('span')
+  pin.className = `pin pin-${Math.max(0, categories.indexOf(category))} pin-feat${selected ? ' pin-on' : ''}`
+  if (logo) { const img = document.createElement('img'); img.src = logo; img.alt = ''; img.referrerPolicy = 'no-referrer'; pin.appendChild(img) }
+  return L.divIcon({ className: '', html: pin, iconSize: [40, 40], iconAnchor: [20, 40] })
+}
 const NO_SITES: NonNullable<Props['sites']> = []
 
-export function MapView({ events = NO_EVENTS, selectedId, onSelect, point, onPick, onOutside, sites = NO_SITES, markers = NO_MARKERS, selectedMarker, onMarker, className = '', label }: Props) {
+export function MapView({ events = NO_EVENTS, selectedId, onSelect, point, onPick, onOutside, sites = NO_SITES, markers = NO_MARKERS, selectedMarker, onMarker, featured = NO_FEATURED, className = '', label }: Props) {
   const host = useRef<HTMLDivElement>(null)
   const map = useRef<L.Map | null>(null)
   const layer = useRef<L.LayerGroup | null>(null)
@@ -78,11 +87,11 @@ export function MapView({ events = NO_EVENTS, selectedId, onSelect, point, onPic
       marker.addTo(group)
     })
     events.filter(event => event.lat != null && event.lng != null).forEach(event => {
-      const marker = L.marker([event.lat!, event.lng!], { icon: icon(event.category, event.id === selectedId), title: event.title, keyboard: true, alt: event.title })
+      const marker = L.marker([event.lat!, event.lng!], { icon: event.id in featured ? featuredIcon(event.category, event.id === selectedId, featured[event.id]) : icon(event.category, event.id === selectedId), title: event.title, keyboard: true, alt: event.title, zIndexOffset: event.id in featured ? 200 : 0 })
       marker.on('click', () => onSelect?.(event.id))
       marker.addTo(group)
     })
-  }, [events, selectedId, onSelect, sites, markers, selectedMarker, onMarker])
+  }, [events, selectedId, onSelect, sites, markers, selectedMarker, onMarker, featured])
 
   // Enfoca el evento seleccionado.
   useEffect(() => {

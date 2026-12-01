@@ -54,6 +54,8 @@ const indicators: Record<string, { title: string; unit: string; criterion: strin
 }
 
 export function IndicatorPage({ keyName, stats }: { keyName: string; stats: Stats | null }) {
+  const [town, setTown] = useState('')
+  const [org, setOrg] = useState('')
   const [rows, setRows] = useState<BreakdownRow[] | null>(null)
   const [failed, setFailed] = useState(false)
   const load = useCallback(() => { setFailed(false); api.loadBreakdown().then(setRows).catch(() => setFailed(true)) }, [])
@@ -69,10 +71,15 @@ export function IndicatorPage({ keyName, stats }: { keyName: string; stats: Stat
 
   const def = indicators[keyName]
   if (!def) return <div className="wrap landing-section">{back}<p>Este indicador no existe.</p></div>
-  const list = (rows ?? []).filter(r => def.kinds.includes(r.kind) && def.pick(r) != null && (keyName !== 'residuos' || r.waste != null))
+  const all = (rows ?? []).filter(r => def.kinds.includes(r.kind) && def.pick(r) != null && (keyName !== 'residuos' || r.waste != null))
+  const towns = Array.from(new Set(all.map(r => r.town).filter(Boolean))).sort((a, b) => a.localeCompare(b, 'es'))
+  const orgs = Array.from(new Set(all.map(r => r.org).filter(Boolean))).sort((a, b) => a.localeCompare(b, 'es'))
+  const list = all.filter(r => (!town || r.town === town) && (!org || r.org === org))
+  const total = list.reduce((sum, r) => sum + (def.pick(r) ?? 0), 0)
   return <div className="wrap landing-section">{back}<h1>{def.title}</h1><p className="my-3">{def.criterion}</p>
-    {failed ? <ErrorState text="No se pudo cargar el desglose." retry={load} /> : !rows ? <Loading /> : list.length ? <div className="table-wrap"><table className="calc"><thead><tr><th>Proyecto</th><th>Lote</th><th>Fecha</th><th>Valor</th><th>Criterio</th></tr></thead><tbody>
-      {list.map(r => <tr key={r.measurementId}><td><a className="link" href={'#/proyecto/' + r.projectId}>{r.project}</a></td><td>{r.plot || '—'}</td><td>{longDate(r.measuredOn)}</td><td><strong>{num(def.pick(r))}</strong> {def.unit}{keyName === 'supervivencia' && r.alive != null ? ` (${r.alive} vivos)` : ''}</td><td>{r.method || '—'}</td></tr>)}</tbody></table></div>
+    {all.length > 0 && <div className="card filters mb-4"><select aria-label="Municipio" value={town} onChange={e => setTown(e.target.value)}><option value="">Todos los municipios</option>{towns.map(item => <option key={item}>{item}</option>)}</select><select aria-label="Organización" value={org} onChange={e => setOrg(e.target.value)}><option value="">Todas las organizaciones</option>{orgs.map(item => <option key={item}>{item}</option>)}</select>{(town || org) && <button className="button outline" onClick={() => { setTown(''); setOrg('') }}>Limpiar</button>}<strong className="filter-total">Total filtrado: {total.toLocaleString('es-MX')} {def.unit}</strong></div>}
+    {failed ? <ErrorState text="No se pudo cargar el desglose." retry={load} /> : !rows ? <Loading /> : list.length ? <div className="table-wrap"><table className="calc"><thead><tr><th>Proyecto</th><th>Organización</th><th>Municipio</th><th>Lote</th><th>Fecha</th><th>Valor</th><th>Criterio</th></tr></thead><tbody>
+      {list.map(r => <tr key={r.measurementId}><td><a className="link" href={'#/proyecto/' + r.projectId}>{r.project}</a></td><td>{r.org || '—'}</td><td>{r.town || '—'}</td><td>{r.plot || '—'}</td><td>{longDate(r.measuredOn)}</td><td><strong>{num(def.pick(r))}</strong> {def.unit}{keyName === 'supervivencia' && r.alive != null ? ` (${r.alive} vivos)` : ''}</td><td>{r.method || '—'}</td></tr>)}</tbody></table></div>
       : <p className="card panel">Todavía no hay mediciones verificadas para este indicador. Cuando un administrador apruebe la primera, aparecerá aquí con su proyecto, lote y fecha.</p>}</div>
 }
 

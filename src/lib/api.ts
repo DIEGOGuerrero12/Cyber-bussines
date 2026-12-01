@@ -9,7 +9,7 @@ const fromDb: Record<string, Role> = { ciudadano: 'Ciudadano', empresa: 'Empresa
 export const roleToDb = (role: Role) => toDb[role]
 
 export type OrgStatus = 'pendiente' | 'aprobada' | 'rechazada'
-export type Profile = { id: string; name: string; role: Role; organization: string; orgStatus: OrgStatus; orgNote: string }
+export type Profile = { id: string; name: string; role: Role; organization: string; orgStatus: OrgStatus; orgNote: string; logoUrl: string; towns: string[] }
 export const isOrg = (profile: Profile | null) => profile?.role === 'Empresa' || profile?.role === 'Institución'
 export const isAdmin = (profile: Profile | null) => profile?.role === 'Administrador'
 
@@ -18,12 +18,12 @@ export type PostKind = 'pregunta' | 'propuesta' | 'apoyo'
 export type Post = { id: string; authorId: string; name: string; meta: string; text: string; createdAt: string; likes: number; liked: boolean; kind: PostKind; town: string; projectId: string | null; status: 'abierta' | 'cerrada'; hidden: boolean; hiddenReason: string; comments: { id: string; name: string; text: string; authorId: string; likes: number; liked: boolean; hidden: boolean; hiddenReason: string }[] }
 export type Stats = { planted: number; reviewed: number; alive: number; area: number; waste: number; events: number; people: number; enrollments: number; confirmed: number; projectsCurrent: number }
 
-export type Project = { id: string; ownerId: string | null; title: string; category: string; description: string; goal: string; town: string; siteLabel: string; lat: number; lng: number; goalPlants: number | null; goalArea: number | null; isDemo: boolean; ownerName: string; ownerStatus: OrgStatus | null }
+export type Project = { id: string; ownerId: string | null; title: string; category: string; description: string; goal: string; town: string; siteLabel: string; lat: number; lng: number; goalPlants: number | null; goalArea: number | null; isDemo: boolean; ownerName: string; ownerStatus: OrgStatus | null; ownerLogo: string }
 export type Plot = { id: string; projectId: string; name: string; areaM2: number | null }
 export type MeasureKind = 'plantacion' | 'revision' | 'residuos' | 'superficie'
 export type MeasureStatus = 'reportada' | 'verificada' | 'devuelta' | 'rechazada'
 export type ActionNeeded = 'ninguna' | 'riego' | 'reposicion' | 'nueva_visita'
-export type Measurement = { id: string; projectId: string; plotId: string | null; plotName: string; eventId: string | null; kind: MeasureKind; measuredOn: string; planted: number | null; reviewed: number | null; alive: number | null; replaced: number | null; area: number | null; waste: number | null; conditionNote: string; actionNeeded: ActionNeeded; method: string; notes: string; evidenceUrl: string; evidenceCaption: string; status: MeasureStatus; reviewNote: string; createdAt: string }
+export type Measurement = { id: string; projectId: string; plotId: string | null; plotName: string; eventId: string | null; kind: MeasureKind; measuredOn: string; planted: number | null; reviewed: number | null; alive: number | null; replaced: number | null; area: number | null; waste: number | null; conditionNote: string; actionNeeded: ActionNeeded; method: string; notes: string; evidenceUrl: string; evidenceCaption: string; evidenceStage: '' | 'antes' | 'durante' | 'despues'; status: MeasureStatus; reviewNote: string; createdAt: string }
 export type TaskKind = 'revision' | 'riego' | 'reposicion' | 'visita' | 'otra'
 export type Task = { id: string; projectId: string; plotId: string | null; measurementId: string | null; eventId: string | null; title: string; kind: TaskKind; dueOn: string; responsible: string; status: 'abierta' | 'asignada' | 'atendida' }
 export type Attendance = 'inscrito' | 'registrada' | 'confirmada'
@@ -45,9 +45,9 @@ const numOrNull = (value: unknown) => value == null ? null : Number(value)
 
 /* ───────────── Perfil ───────────── */
 export async function loadProfile(id: string): Promise<Profile | null> {
-  const { data, error } = await supabase.from('profiles').select('id, full_name, role, organization, org_status, org_note').eq('id', id).maybeSingle()
+  const { data, error } = await supabase.from('profiles').select('id, full_name, role, organization, org_status, org_note, logo_url, towns').eq('id', id).maybeSingle()
   fail(error)
-  return data ? { id: data.id, name: data.full_name, role: fromDb[data.role] ?? 'Ciudadano', organization: str(data.organization), orgStatus: data.org_status, orgNote: str(data.org_note) } : null
+  return data ? { id: data.id, name: data.full_name, role: fromDb[data.role] ?? 'Ciudadano', organization: str(data.organization), orgStatus: data.org_status, orgNote: str(data.org_note), logoUrl: str(data.logo_url), towns: data.towns ?? [] } : null
 }
 
 /* ───────────── Jornadas (eventos) ───────────── */
@@ -110,9 +110,9 @@ export async function loadMyLists(userId: string) {
   fail(enrolled.error); fail(favs.error)
   return { enrolled: (enrolled.data ?? []).map(row => row.event_id as string), favorites: (favs.data ?? []).map(row => row.event_id as string) }
 }
-export async function setEnrollment(eventId: string, userId: string, on: boolean) {
+export async function setEnrollment(eventId: string, userId: string, on: boolean, extra: { group?: string; memberCode?: string } = {}) {
   const table = supabase.from('enrollments')
-  fail((on ? await table.insert({ event_id: eventId, user_id: userId }) : await table.delete().eq('event_id', eventId).eq('user_id', userId)).error)
+  fail((on ? await table.insert({ event_id: eventId, user_id: userId, group_name: extra.group?.trim() || null, member_code: extra.memberCode?.trim() || null }) : await table.delete().eq('event_id', eventId).eq('user_id', userId)).error)
 }
 export async function setFavorite(eventId: string, userId: string, on: boolean) {
   const table = supabase.from('favorites')
@@ -120,11 +120,11 @@ export async function setFavorite(eventId: string, userId: string, on: boolean) 
 }
 
 /* ───────────── Asistencia y constancias ───────────── */
-export type AttendeeRow = { userId: string; name: string; attendance: Attendance }
+export type AttendeeRow = { userId: string; name: string; attendance: Attendance; group: string; memberCode: string }
 export async function loadAttendees(eventId: string): Promise<AttendeeRow[]> {
-  const { data, error } = await supabase.from('enrollments').select('user_id, attendance, profiles(full_name)').eq('event_id', eventId).order('created_at')
+  const { data, error } = await supabase.from('enrollments').select('user_id, attendance, group_name, member_code, profiles(full_name)').eq('event_id', eventId).order('created_at')
   fail(error)
-  return (data ?? []).map((row: any) => ({ userId: row.user_id, name: row.profiles?.full_name ?? 'Participante', attendance: row.attendance }))
+  return (data ?? []).map((row: any) => ({ userId: row.user_id, name: row.profiles?.full_name ?? 'Participante', attendance: row.attendance, group: row.group_name ?? '', memberCode: row.member_code ?? '' }))
 }
 export async function setAttendance(eventId: string, userId: string, attendance: Attendance) {
   fail((await supabase.from('enrollments').update({ attendance }).eq('event_id', eventId).eq('user_id', userId)).error)
@@ -155,10 +155,10 @@ export async function addLog(eventId: string, authorId: string, note: string) {
 /* ───────────── Proyectos, lotes, mediciones y tareas ───────────── */
 const toProject = (row: any): Project => ({
   id: row.id, ownerId: row.owner_id, title: row.title, category: row.category, description: str(row.description), goal: str(row.goal), town: row.town, siteLabel: str(row.site_label),
-  lat: row.lat, lng: row.lng, goalPlants: numOrNull(row.goal_plants), goalArea: numOrNull(row.goal_area_m2), isDemo: row.is_demo, ownerName: row.profiles?.organization || row.profiles?.full_name || '', ownerStatus: row.profiles?.org_status ?? null,
+  lat: row.lat, lng: row.lng, goalPlants: numOrNull(row.goal_plants), goalArea: numOrNull(row.goal_area_m2), isDemo: row.is_demo, ownerName: row.profiles?.organization || row.profiles?.full_name || '', ownerStatus: row.profiles?.org_status ?? null, ownerLogo: row.profiles?.logo_url ?? '',
 })
 export async function loadProjects(): Promise<Project[]> {
-  const { data, error } = await supabase.from('projects').select('*, profiles!projects_owner_id_fkey(full_name, organization, org_status)').order('created_at', { ascending: false })
+  const { data, error } = await supabase.from('projects').select('*, profiles!projects_owner_id_fkey(full_name, organization, org_status, logo_url)').order('created_at', { ascending: false })
   fail(error)
   return (data ?? []).map(toProject)
 }
@@ -174,7 +174,7 @@ export async function saveProject(input: ProjectInput, ownerId: string, id?: str
 const toMeasurement = (row: any): Measurement => ({
   id: row.id, projectId: row.project_id, plotId: row.plot_id, plotName: row.plots?.name ?? '', eventId: row.event_id, kind: row.kind, measuredOn: row.measured_on,
   planted: numOrNull(row.planted), reviewed: numOrNull(row.reviewed), alive: numOrNull(row.alive), replaced: numOrNull(row.replaced), area: numOrNull(row.area_m2), waste: numOrNull(row.waste_kg),
-  conditionNote: str(row.condition_note), actionNeeded: row.action_needed, method: str(row.method), notes: str(row.notes), evidenceUrl: str(row.evidence_url), evidenceCaption: str(row.evidence_caption),
+  conditionNote: str(row.condition_note), actionNeeded: row.action_needed, method: str(row.method), notes: str(row.notes), evidenceUrl: str(row.evidence_url), evidenceCaption: str(row.evidence_caption), evidenceStage: str(row.evidence_stage) as Measurement['evidenceStage'],
   status: row.status, reviewNote: str(row.review_note), createdAt: row.created_at,
 })
 const toTask = (row: any): Task => ({ id: row.id, projectId: row.project_id, plotId: row.plot_id, measurementId: row.measurement_id, eventId: row.event_id, title: row.title, kind: row.kind, dueOn: str(row.due_on), responsible: str(row.responsible), status: row.status })
@@ -209,13 +209,13 @@ export async function ensurePlot(projectId: string, name: string, areaM2?: numbe
   return data!.id
 }
 
-export type MeasurementInput = { projectId: string; plotName: string; eventId?: string | null; kind: MeasureKind; measuredOn: string; planted?: number | null; reviewed?: number | null; alive?: number | null; replaced?: number | null; area?: number | null; waste?: number | null; conditionNote?: string; actionNeeded: ActionNeeded; method: string; notes?: string; evidenceUrl?: string; evidenceCaption?: string }
+export type MeasurementInput = { projectId: string; plotName: string; eventId?: string | null; kind: MeasureKind; measuredOn: string; planted?: number | null; reviewed?: number | null; alive?: number | null; replaced?: number | null; area?: number | null; waste?: number | null; conditionNote?: string; actionNeeded: ActionNeeded; method: string; notes?: string; evidenceUrl?: string; evidenceCaption?: string; evidenceStage?: string }
 export async function addMeasurement(input: MeasurementInput, userId: string): Promise<string> {
   const plotId = input.plotName.trim() ? await ensurePlot(input.projectId, input.plotName, input.kind === 'plantacion' ? input.area : null) : null
   const { data, error } = await supabase.from('measurements').insert({
     project_id: input.projectId, plot_id: plotId, event_id: input.eventId || null, kind: input.kind, measured_on: input.measuredOn, planted: input.planted ?? null, reviewed: input.reviewed ?? null, alive: input.alive ?? null,
     replaced: input.replaced ?? null, area_m2: input.area ?? null, waste_kg: input.waste ?? null, condition_note: input.conditionNote || null, action_needed: input.actionNeeded, method: input.method || null,
-    notes: input.notes || null, evidence_url: input.evidenceUrl || null, evidence_caption: input.evidenceCaption || null, created_by: userId,
+    notes: input.notes || null, evidence_url: input.evidenceUrl || null, evidence_caption: input.evidenceCaption || null, evidence_stage: input.evidenceStage || null, created_by: userId,
   }).select('id').single()
   fail(error)
   return data!.id
@@ -250,7 +250,7 @@ export async function loadAdminQueue() {
   ])
   fail(orgs.error); fail(measures.error)
   return {
-    orgs: (orgs.data ?? []).map((row: any): Profile => ({ id: row.id, name: row.full_name, role: fromDb[row.role], organization: str(row.organization), orgStatus: row.org_status, orgNote: str(row.org_note) })),
+    orgs: (orgs.data ?? []).map((row: any): Profile => ({ id: row.id, name: row.full_name, role: fromDb[row.role], organization: str(row.organization), orgStatus: row.org_status, orgNote: str(row.org_note), logoUrl: '', towns: [] })),
     measurements: (measures.data ?? []).map((row: any): PendingMeasurement => ({ ...toMeasurement(row), projectTitle: row.projects?.title ?? '' })),
   }
 }
@@ -294,11 +294,11 @@ export async function loadStats(): Promise<Stats | null> {
   if (error || !data) return null
   return { planted: Number(data.planted), reviewed: Number(data.reviewed), alive: Number(data.alive), area: Number(data.area_m2), waste: Number(data.waste_kg), events: Number(data.events), people: Number(data.people), enrollments: Number(data.enrollments), confirmed: Number(data.confirmed), projectsCurrent: Number(data.projects_current) }
 }
-export type BreakdownRow = { measurementId: string; projectId: string; project: string; plot: string; measuredOn: string; kind: MeasureKind; planted: number | null; reviewed: number | null; alive: number | null; area: number | null; waste: number | null; method: string }
+export type BreakdownRow = { measurementId: string; projectId: string; project: string; plot: string; measuredOn: string; kind: MeasureKind; planted: number | null; reviewed: number | null; alive: number | null; area: number | null; waste: number | null; method: string; town: string; org: string }
 export async function loadBreakdown(): Promise<BreakdownRow[]> {
   const { data, error } = await supabase.rpc('indicator_breakdown')
   fail(error)
-  return ((data ?? []) as any[]).map(row => ({ measurementId: row.measurement_id, projectId: row.project_id, project: row.project, plot: str(row.plot), measuredOn: row.measured_on, kind: row.kind, planted: numOrNull(row.planted), reviewed: numOrNull(row.reviewed), alive: numOrNull(row.alive), area: numOrNull(row.area_m2), waste: numOrNull(row.waste_kg), method: str(row.method) }))
+  return ((data ?? []) as any[]).map(row => ({ measurementId: row.measurement_id, projectId: row.project_id, project: row.project, plot: str(row.plot), measuredOn: row.measured_on, kind: row.kind, planted: numOrNull(row.planted), reviewed: numOrNull(row.reviewed), alive: numOrNull(row.alive), area: numOrNull(row.area_m2), waste: numOrNull(row.waste_kg), method: str(row.method), town: str(row.town), org: str(row.org) }))
 }
 
 /** Mediciones devueltas para corrección (se filtran por proyecto propio en el cliente). */

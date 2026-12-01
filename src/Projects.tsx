@@ -10,6 +10,7 @@ import * as api from './lib/api'
 import type { ActionNeeded, MeasureKind, Measurement, Plot, Profile, Project, Task, TaskKind } from './lib/api'
 import { summarize } from './lib/measure'
 import { Category, DemoBadge, EventCard, Loading, StatusBadge, ErrorState, linkToEvent, go } from './ui'
+import * as extras from './lib/extrasApi'
 
 type Notify = (text: string, kind?: 'ok' | 'error') => void
 const failure = (problem: unknown) => problem instanceof Error ? problem.message : 'Ocurrió un error inesperado.'
@@ -39,7 +40,7 @@ export function MeasureSummary({ project, measurements }: { project: Project | u
 function MeasurementCard({ m, plotPlanted, canEdit, onDelete, onResubmit }: { m: Measurement; plotPlanted: number | null; canEdit: boolean; onDelete: () => void; onResubmit: () => void }) {
   const survival = m.reviewed ? Math.round((m.alive ?? 0) / m.reviewed * 100) : null
   const coverage = m.reviewed && plotPlanted ? Math.round(m.reviewed / plotPlanted * 100) : null
-  return <article className="card measurement"><div className="flex flex-wrap items-center justify-between gap-2"><strong>{m.plotName ? m.plotName + ' · ' : ''}{kindLabel[m.kind]}</strong><StatusBadge status={m.status} /></div>
+  return <article className="card measurement"><div className="flex flex-wrap items-center justify-between gap-2"><strong>{m.plotName ? m.plotName + ' · ' : ''}{kindLabel[m.kind]}</strong>{m.evidenceStage && <span className="badge">Foto: {m.evidenceStage === 'despues' ? 'después' : m.evidenceStage}</span>}<StatusBadge status={m.status} /></div>
     <small>{longDate(m.measuredOn)}{m.method ? ' · ' + m.method : ''}</small>
     {m.kind === 'plantacion' && <p>Se plantaron <strong>{num(m.planted)}</strong> ejemplares{m.area ? ` en ${num(m.area)} m²` : ''}.{m.replaced ? ` Reposiciones: ${m.replaced}.` : ''}</p>}
     {m.kind === 'revision' && <p>Se revisaron <strong>{num(m.reviewed)}</strong>{plotPlanted ? ` de los ${num(plotPlanted)} ejemplares plantados` : ' ejemplares'}. Se encontraron <strong>{num(m.alive)}</strong> vivos.{survival != null && <><br />Supervivencia entre ejemplares revisados: <strong>{survival}%</strong>{coverage != null && <> · Cobertura de la revisión: <strong>{coverage}%</strong></>}</>}</p>}
@@ -103,6 +104,8 @@ export function ProjectPage({ project, events, me, notify, reload }: PageProps) 
   const [data, setData] = useState<{ plots: Plot[]; measurements: Measurement[]; tasks: Task[] } | null>(null)
   const [failed, setFailed] = useState(false)
   const owner = Boolean(me && project.ownerId === me.id)
+  const [reporting, setReporting] = useState(false)
+  const makeReport = async () => { setReporting(true); try { const folio = await extras.createImpactReport(project.id); notify('Reporte generado. Guarda su folio: ' + folio); go('/reporte/' + folio) } catch (problem) { notify(failure(problem), 'error') } finally { setReporting(false) } }
   const load = useCallback(() => { setFailed(false); api.loadProjectData(project.id).then(setData).catch(problem => { setFailed(true); notify(failure(problem), 'error') }) }, [project.id, notify])
   useEffect(load, [load])
   const refreshAll = async () => { load(); await reload() }
@@ -114,8 +117,9 @@ export function ProjectPage({ project, events, me, notify, reload }: PageProps) 
 
   return <><a href="#/proyectos" className="icon-line mb-4"><ArrowLeft size={16} />Todos los proyectos</a>
     <div className="card panel project-head"><div className="flex flex-wrap gap-2"><Category name={project.category} />{project.isDemo && <DemoBadge />}<VerifiedBadge status={project.ownerStatus} /></div>
-      <h1>{project.title}</h1><p className="icon-line muted"><MapPin size={15} />{project.siteLabel ? project.siteLabel + ', ' : ''}{project.town}, Hidalgo{project.ownerName ? ' · ' + project.ownerName : ''}</p>
+      <h1>{project.title}</h1><p className="icon-line muted"><MapPin size={15} />{project.siteLabel ? project.siteLabel + ', ' : ''}{project.town}, Hidalgo{project.ownerName ? ' · ' : ''}{project.ownerName && (project.ownerId ? <a className="link" href={'#/organizacion/' + project.ownerId}>{project.ownerName}</a> : project.ownerName)}</p>
       {project.goal && <p><strong>Objetivo:</strong> {project.goal}</p>}{project.description && <p>{project.description}</p>}
+      {(owner || api.isAdmin(me)) && <button className="button outline w-fit" disabled={reporting} onClick={() => void makeReport()}><ClipboardCheck size={16} />{reporting ? 'Generando…' : 'Generar reporte de impacto'}</button>}
       {project.isDemo && <p className="notice">Este es un proyecto de demostración. Sus cifras no se suman a los indicadores reales.</p>}
       {maintenance && <a className="button primary" href={linkToEvent(maintenance)}><Sprout size={16} />Participar en el mantenimiento · {longDate(maintenance.date)}</a>}</div>
 
@@ -157,7 +161,7 @@ function TaskList({ tasks, owner, me, project, notify, onChange }: { tasks: Task
 /* ───────────── Registrar medición ───────────── */
 function MeasurementForm({ project, plots, events, me, notify, onSaved }: { project: Project; plots: Plot[]; events: Event[]; me: Profile; notify: Notify; onSaved: () => Promise<void> }) {
   const [open, setOpen] = useState(false)
-  const [f, setF] = useState({ kind: (project.category === 'Limpieza' ? 'residuos' : project.category === 'Reforestación' ? 'plantacion' : 'superficie') as MeasureKind, plot: '', date: today(), eventId: '', planted: '', reviewed: '', alive: '', replaced: '', area: '', waste: '', method: '', action: 'ninguna' as ActionNeeded, condition: '', notes: '', caption: '' })
+  const [f, setF] = useState({ kind: (project.category === 'Limpieza' ? 'residuos' : project.category === 'Reforestación' ? 'plantacion' : 'superficie') as MeasureKind, plot: '', date: today(), eventId: '', planted: '', reviewed: '', alive: '', replaced: '', area: '', waste: '', method: '', action: 'ninguna' as ActionNeeded, condition: '', notes: '', caption: '', stage: '' })
   const [file, setFile] = useState<File | null>(null)
   const [schedule, setSchedule] = useState(true)
   const [error, setError] = useState('')
@@ -186,7 +190,7 @@ function MeasurementForm({ project, plots, events, me, notify, onSaved }: { proj
     setBusy(true); setError('')
     try {
       const evidenceUrl = file ? await api.uploadImage(file, me.id) : ''
-      await api.addMeasurement({ projectId: project.id, plotName: f.plot, eventId: f.eventId || null, kind: f.kind, measuredOn: f.date, planted, reviewed, alive, replaced, area, waste, conditionNote: f.condition, actionNeeded: f.action, method: f.method.trim(), notes: f.notes, evidenceUrl, evidenceCaption: f.caption.trim() }, me.id)
+      await api.addMeasurement({ projectId: project.id, plotName: f.plot, eventId: f.eventId || null, kind: f.kind, measuredOn: f.date, planted, reviewed, alive, replaced, area, waste, conditionNote: f.condition, actionNeeded: f.action, method: f.method.trim(), notes: f.notes, evidenceUrl, evidenceCaption: f.caption.trim(), evidenceStage: file ? f.stage : '' }, me.id)
       if (f.kind === 'plantacion' && schedule) { const plotId = f.plot.trim() ? await api.ensurePlot(project.id, f.plot) : null; await api.scheduleReviews(project.id, plotId, f.date, me.id, me.organization || me.name) }
       notify('Medición enviada a revisión.'); setOpen(false); setFile(null); setF(previous => ({ ...previous, planted: '', reviewed: '', alive: '', replaced: '', area: '', waste: '', method: '', notes: '', caption: '', condition: '', action: 'ninguna' })); await onSaved()
     } catch (problem) { setError(failure(problem)) } finally { setBusy(false) }
@@ -207,6 +211,7 @@ function MeasurementForm({ project, plots, events, me, notify, onSaved }: { proj
       <label>Condición observada<input value={f.condition} onChange={e => set('condition', e.target.value)} maxLength={200} placeholder="Viva, muerta o sin evaluar…" /></label>
       <label className="wide">Notas<textarea value={f.notes} onChange={e => set('notes', e.target.value)} /></label>
       <label>Fotografía de evidencia<input type="file" accept="image/jpeg,image/png,image/webp" onChange={e => setFile(e.target.files?.[0] ?? null)} /></label>
+      <label>Etapa de la foto<select value={f.stage} onChange={e => set('stage', e.target.value)} disabled={!file}><option value="">Sin especificar</option><option value="antes">Antes</option><option value="durante">Durante</option><option value="despues">Después</option></select></label>
       <label>¿Qué documenta la foto?<input value={f.caption} onChange={e => set('caption', e.target.value)} maxLength={200} placeholder="Fecha, lote, etapa y qué se ve" /></label>
       {f.kind === 'plantacion' && <label className="check wide"><input type="checkbox" checked={schedule} onChange={e => setSchedule(e.target.checked)} />Programar las revisiones de 30, 90 y 180 días</label>}
     </div>

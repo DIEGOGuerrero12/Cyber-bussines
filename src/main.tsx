@@ -10,6 +10,10 @@ import { AuthScreen } from './AuthScreens'
 import { AdminPanel, IndicatorPage, VerifyCertificate } from './Admin'
 import { CreateProject, ProjectPage, ProjectsList } from './Projects'
 import { NeedPage, NeedsBoard, ReportNeed } from './Needs'
+import { PlansPage } from './Plans'
+import { CertificatesPage, CheckInPage, OrgPage, ReportPage } from './Reports'
+import * as extras from './lib/extrasApi'
+import { volunteerHours } from './lib/reports'
 import type { NeedsState } from './Needs'
 import { blankFilters, Community, CreateEvent, Dashboard, Detail, Explore, Landing, MyEvents } from './Screens'
 import type { Filters, LoadState } from './Screens'
@@ -18,6 +22,7 @@ import type { Toast } from './ui'
 import { today } from './data'
 import type { Event } from './data'
 import { configured } from './lib/supabase'
+import { municipalities } from './lib/hidalgo'
 import * as api from './lib/api'
 import * as needsApi from './lib/needsApi'
 import type { Need } from './lib/needsApi'
@@ -30,9 +35,9 @@ const navItems = [
   ['resumen', 'Resumen', House], ['eventos', 'Explorar jornadas', CalendarDays], ['mapa', 'Mapa ambiental', Map], ['necesidades', 'Necesidades', Megaphone], ['proyectos', 'Proyectos', FolderKanban],
   ['crear', 'Crear jornada', Plus], ['mis-eventos', 'Mis jornadas', Leaf], ['seguimiento', 'Seguimiento', BarChart3], ['comunidad', 'Comunidad', MessageSquare], ['admin', 'Revisión', ShieldCheck],
 ] as const
-const protectedPages = ['resumen', 'crear', 'mis-eventos', 'seguimiento', 'admin', 'avisos', 'cuenta', 'reportar']
+const protectedPages = ['resumen', 'crear', 'mis-eventos', 'seguimiento', 'admin', 'avisos', 'cuenta', 'reportar', 'constancias']
 const authPages = ['acceso', 'registro', 'recuperar']
-const titles: Record<string, string> = { evento: 'Detalle de la jornada', proyecto: 'Proyecto', indicadores: 'Indicador', verificar: 'Verificación', avisos: 'Avisos', cuenta: 'Mi cuenta', necesidad: 'Seguimiento del reporte', reportar: 'Reportar una necesidad' }
+const titles: Record<string, string> = { evento: 'Detalle de la jornada', proyecto: 'Proyecto', indicadores: 'Indicador', verificar: 'Verificación', avisos: 'Avisos', cuenta: 'Mi cuenta', necesidad: 'Seguimiento del reporte', reportar: 'Reportar una necesidad', reporte: 'Reporte de impacto', constancias: 'Constancias', checkin: 'Registro de asistencia', organizacion: 'Perfil de la organización', planes: 'Planes' }
 
 function Redirect({ to }: { to: string }) {
   useEffect(() => { go(to) }, [to])
@@ -119,9 +124,28 @@ function Notices({ reminders, userId, activity, activityError, needNotices }: { 
   </section>
 }
 
-function Account({ me, canCreate, onExit }: { me: api.Profile; canCreate: boolean; onExit: () => void }) {
+function OrgSettings({ me, notify, onSaved }: { me: api.Profile; notify: (text: string, kind?: 'ok' | 'error') => void; onSaved: () => void }) {
+  const [towns, setTowns] = useState<string[]>(me.towns)
+  const [busy, setBusy] = useState(false)
+  const toggle = (town: string) => setTowns(previous => previous.includes(town) ? previous.filter(item => item !== town) : [...previous, town])
+  async function logo(file: File | undefined) {
+    if (!file) return
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 2 * 1024 * 1024) { notify('El logotipo debe ser JPG, PNG o WebP menor de 2 MB.', 'error'); return }
+    setBusy(true)
+    try { await extras.saveOrgProfile(me.id, { logoUrl: await api.uploadImage(file, me.id) }); notify('Logotipo actualizado.'); onSaved() } catch (error) { notify(error instanceof Error ? error.message : 'No se pudo guardar.', 'error') } finally { setBusy(false) }
+  }
+  async function save() { setBusy(true); try { await extras.saveOrgProfile(me.id, { towns }); notify('Zona de atención guardada.'); onSaved() } catch (error) { notify(error instanceof Error ? error.message : 'No se pudo guardar.', 'error') } finally { setBusy(false) } }
+  return <div className="org-settings"><h2>Perfil público de tu organización</h2>
+    <div className="flex flex-wrap items-center gap-3">{me.logoUrl ? <img className="org-logo" src={me.logoUrl} alt="Tu logotipo" /> : <span className="avatar org-logo-fallback">{(me.organization || me.name).slice(0, 1).toUpperCase()}</span>}
+      <label className="grid gap-1 text-sm font-semibold">Logotipo (aparece en tu perfil y en tu pin del mapa)<input type="file" accept="image/jpeg,image/png,image/webp" disabled={busy} onChange={e => void logo(e.target.files?.[0])} /></label></div>
+    <fieldset className="zone-box"><legend className="text-sm font-semibold">Municipios que atiendes (tu «zona»)</legend><div className="zone-list">{municipalities.map(town => <label key={town} className="check"><input type="checkbox" checked={towns.includes(town)} onChange={() => toggle(town)} />{town}</label>)}</div></fieldset>
+    <div className="flex flex-wrap gap-2"><button className="button primary" disabled={busy} onClick={() => void save()}>Guardar zona</button><a className="button outline" href={'#/organizacion/' + me.id}>Ver mi perfil público</a></div></div>
+}
+
+function Account({ me, canCreate, onExit, notify, onSaved }: { me: api.Profile; canCreate: boolean; onExit: () => void; notify: (text: string, kind?: 'ok' | 'error') => void; onSaved: () => void }) {
   return <section className="card panel notice-page">
     <div className="icon-line"><span className="avatar">{me.name.slice(0, 1).toUpperCase()}</span><div><h1>{me.name}</h1><p>{me.role}</p></div></div>
+    {api.isOrg(me) && <OrgSettings me={me} notify={notify} onSaved={onSaved} />}
     <nav className="account-links" aria-label="Opciones de cuenta">
       {!api.isAdmin(me) && <a className="button outline" href="#/mis-eventos"><Leaf size={18} />Mis jornadas</a>}
       {!api.isAdmin(me) && <a className="button outline" href="#/seguimiento"><BarChart3 size={18} />Seguimiento</a>}
@@ -144,6 +168,7 @@ function App() {
   const [needsState, setNeedsState] = useState<NeedsState>('loading')
   const [verifiedProjects, setVerifiedProjects] = useState<string[]>([])
   const [needNotices, setNeedNotices] = useState<NeedNotice[]>([])
+  const [hours, setHours] = useState(0)
   const [projects, setProjects] = useState<Project[]>([])
   const [tasks, setTasks] = useState<Task[]>([])
   const [stats, setStats] = useState<Stats | null>(null)
@@ -195,11 +220,11 @@ function App() {
     }
   }, [me?.id, id, path, notify])
   const refreshExtras = useCallback(async () => {
-    if (!me) { setReturned([]); setCertificates([]); setAdminPending(0); setNeedNotices([]); return }
+    if (!me) { setReturned([]); setCertificates([]); setAdminPending(0); setNeedNotices([]); setHours(0); return }
     try {
       if (api.isOrg(me)) setReturned(await api.loadReturnedMeasurements())
       else if (api.isAdmin(me)) { const queue = await api.loadAdminQueue(); setAdminPending(queue.orgs.length + queue.measurements.length) }
-      else { setCertificates(await api.loadMyCertificates(me.id)); setNeedNotices(await needsApi.loadMyNeedUpdates(me.id)) }
+      else { setCertificates(await api.loadMyCertificates(me.id)); setNeedNotices(await needsApi.loadMyNeedUpdates(me.id)); setHours(volunteerHours(await extras.loadMyConfirmed(me.id))) }
     } catch { /* paneles opcionales: no bloquean la app */ }
   }, [me])
 
@@ -256,10 +281,13 @@ function App() {
   const withToasts = (view: ReactNode) => <>{view}<Toasts items={toasts} dismiss={dismiss} /></>
 
   if (auth.recovery) return withToasts(<AuthScreen mode="reset" next="" creating={false} />)
+  if (page === 'planes') return withToasts(<PlansPage signedIn={Boolean(me)} />)
   if (!page || page === 'inicio') return withToasts(<Landing events={upcoming} needs={needs} stats={stats} state={load === 'ok' ? needsState : load} retry={retry} signedIn={Boolean(me)} canCreate={canCreate} />)
 
   if (authPages.includes(page)) {
     if (me) {
+      const pending = sessionStorage.getItem('yoltlalli-checkin')
+      if (pending) { try { const { eventId, code } = JSON.parse(pending); sessionStorage.removeItem('yoltlalli-checkin'); return <Redirect to={`/checkin/${eventId}/${code}`} /> } catch { sessionStorage.removeItem('yoltlalli-checkin') } }
       const destination = published.find(item => item.id === id)
       return <Redirect to={destination ? '/evento/' + destination.id : id === 'crear' && canCreate ? '/crear' : '/resumen'} />
     }
@@ -272,7 +300,7 @@ function App() {
     if (!me) return <Redirect to={page === 'crear' ? '/acceso/crear' : '/acceso'} />
   }
 
-  const dataPages = ['necesidades', 'necesidad', 'reportar', 'avisos', 'resumen', 'eventos', 'mapa', 'mis-eventos', 'seguimiento', 'evento', 'crear', 'proyectos', 'proyecto']
+  const dataPages = ['constancias', 'necesidades', 'necesidad', 'reportar', 'avisos', 'resumen', 'eventos', 'mapa', 'mis-eventos', 'seguimiento', 'evento', 'crear', 'proyectos', 'proyecto']
   const loadingData = events === null && load !== 'error'
   const event = (events ?? []).find(item => item.id === id)
   async function signOut() {
@@ -289,8 +317,8 @@ function App() {
     case 'necesidades': view = <NeedsBoard needs={needs} events={published} me={me} state={needsState} retry={retry} />; break
     case 'necesidad': view = <NeedPage key={id} folio={id ?? ''} me={me} events={events ?? []} notify={notify} reload={refresh} />; break
     case 'reportar': { const [la, lo] = (id ?? '').split(',').map(Number); view = me && <ReportNeed key={id ?? 'nuevo'} me={me} needs={needs} start={Number.isFinite(la) && Number.isFinite(lo) && id ? { lat: la, lng: lo } : undefined} notify={notify} onCreated={refresh} />; break }
-    case 'cuenta': view = me && <Account me={me} canCreate={canCreate} onExit={signOut} />; break
-    case 'resumen': view = me && <Dashboard me={me} mine={mine} published={published} projects={projects} tasks={tasks} returned={returned} certificates={certificates} adminPending={adminPending + needsToReview} needs={needs} />; break
+    case 'cuenta': view = me && <Account me={me} canCreate={canCreate} onExit={signOut} notify={notify} onSaved={() => void auth.reloadProfile()} />; break
+    case 'resumen': view = me && <Dashboard me={me} mine={mine} published={published} projects={projects} tasks={tasks} returned={returned} hours={hours} certificates={certificates} adminPending={adminPending + needsToReview} needs={needs} />; break
     case 'eventos':
     case 'mapa': view = <Explore key={page} events={published} projects={projects} needs={needs} verifiedProjects={verifiedProjects} map={page === 'mapa'} filters={filters} setFilters={setFilters} enrolled={lists.enrolled} />; break
     case 'proyectos': view = <ProjectsList projects={projects} events={published} me={me} state={load} retry={retry} />; break
@@ -327,6 +355,10 @@ function App() {
     }} />; break
     case 'comunidad': view = <Community key={path} targetPost={id} targetComment={subpage} posts={communityFeed?.path === path ? communityFeed.posts : null} me={me} stats={stats} projects={projects} reload={refreshPosts} notify={notify} />; break
     case 'admin': view = api.isAdmin(me) ? <AdminPanel notify={notify} needs={needs} onChanged={() => { void refresh(); void refreshExtras() }} /> : forbidden('Esta sección es solo para administradores'); break
+    case 'reporte': view = <ReportPage key={id} folio={id ?? ''} />; break
+    case 'organizacion': view = <OrgPage key={id} orgId={id ?? ''} />; break
+    case 'checkin': view = <CheckInPage eventId={id ?? ''} code={subpage ?? ''} me={me} />; break
+    case 'constancias': { const target = (events ?? []).find(item => item.id === id); view = me && target ? <CertificatesPage event={target} me={me} notify={notify} /> : <div className="card panel"><h1>Jornada no encontrada</h1><a className="button outline mt-3" href="#/mis-eventos">Mis jornadas</a></div>; break }
     case 'indicadores': view = <IndicatorPage keyName={id ?? ''} stats={stats} />; break
     case 'verificar': view = <VerifyCertificate folio={id ?? ''} />; break
     case 'evento': if (event) {
@@ -336,9 +368,9 @@ function App() {
           if (!me) { go('/acceso/' + event.id); return }
           try { await api.setFavorite(event.id, me.id, !lists.favorites.includes(event.id)); await refreshLists(me.id) } catch (error) { problem(error) }
         }}
-        onEnroll={async () => {
+        onEnroll={async extra => {
           if (!me) { go('/acceso/' + event.id); return }
-          try { await api.setEnrollment(event.id, me.id, !enrolled); await Promise.all([refresh(), refreshLists(me.id)]); notify(enrolled ? 'Cancelaste tu inscripción. Tu lugar quedó libre.' : '¡Listo! Tu lugar está confirmado.') } catch (error) { problem(error); void refresh() }
+          try { await api.setEnrollment(event.id, me.id, !enrolled, extra); await Promise.all([refresh(), refreshLists(me.id)]); notify(enrolled ? 'Cancelaste tu inscripción. Tu lugar quedó libre.' : '¡Listo! Tu lugar está confirmado.') } catch (error) { problem(error); void refresh() }
         }}
         onFinish={async () => { try { await api.finishEvent(event.id); await refresh(); notify('Jornada finalizada.') } catch (error) { problem(error) } }} />
       break

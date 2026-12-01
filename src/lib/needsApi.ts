@@ -36,7 +36,7 @@ export async function loadNeed(folio: string, userId?: string): Promise<Need | n
   return data ? toNeed(data, userId) : null
 }
 export async function loadNeedUpdates(needId: string): Promise<NeedUpdate[]> {
-  const { data, error } = await supabase.from('need_updates').select('id, need_id, kind, note, evidence_url, created_at, hidden, hidden_reason, profiles(full_name)').eq('need_id', needId).order('created_at')
+  const { data, error } = await supabase.from('need_updates').select('id, need_id, kind, note, evidence_url, created_at, hidden, hidden_reason, profiles!need_updates_actor_id_fkey(full_name)').eq('need_id', needId).order('created_at')
   fail(error)
   return (data ?? []).map((row: any) => ({ id: row.id, needId: row.need_id, kind: row.kind, note: row.note, evidenceUrl: str(row.evidence_url), createdAt: row.created_at, actorName: row.profiles?.full_name ?? '', hidden: Boolean(row.hidden), hiddenReason: str(row.hidden_reason) }))
 }

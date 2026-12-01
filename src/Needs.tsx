@@ -48,7 +48,9 @@ export function NeedsBoard({ needs, events, me, state, retry }: { needs: Need[];
   const [topic, setTopic] = useState('')
   const [urgency, setUrgency] = useState('')
   const open = needs.filter(need => !['pendiente', 'rechazada'].includes(need.status))
-  const shown = [...open].sort(byUrgency).filter(need => (!town || need.town === town) && (!kind || need.items.some(item => item.kind === kind)) && (!status || need.status === status) && (!topic || need.topic === topic) && (!urgency || need.urgency === urgency))
+  const myTowns = me?.towns ?? []
+  const [zone, setZone] = useState(myTowns.length > 0)
+  const shown = [...open].sort(byUrgency).filter(need => (!zone || !myTowns.length || myTowns.includes(need.town)) && (!town || need.town === town) && (!kind || need.items.some(item => item.kind === kind)) && (!status || need.status === status) && (!topic || need.topic === topic) && (!urgency || need.urgency === urgency))
   const org = api.isOrg(me)
   return <><div className="section-heading"><div><span className="eyebrow">Caja de sugerencias</span><h1>{org ? 'Necesidades de la comunidad' : 'Necesidades ambientales'}</h1><p>{org ? 'Reportes ciudadanos que esperan apoyo. Ofrece lo que puedas aportar.' : 'Lo que vecinas y vecinos han detectado, y cómo va su atención.'}</p></div><a className="button primary" href="#/reportar"><Megaphone size={16} />Reportar una necesidad</a></div>
     <div className="card filters mb-5"><select aria-label="Municipio" value={town} onChange={e => setTown(e.target.value)}><option value="">Municipio</option>{Array.from(new Set(open.map(need => need.town))).sort().map(item => <option key={item}>{item}</option>)}</select>
@@ -56,6 +58,7 @@ export function NeedsBoard({ needs, events, me, state, retry }: { needs: Need[];
       <select aria-label="Estado" value={status} onChange={e => setStatus(e.target.value)}><option value="">Estado</option>{(['buscando', 'ofrecido', 'programada', 'resultado', 'atendido'] as const).map(item => <option key={item} value={item}>{statusLabel[item]}</option>)}</select>
       <select aria-label="Tema" value={topic} onChange={e => setTopic(e.target.value)}><option value="">Tema</option>{topics.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select>
       <select aria-label="Urgencia" value={urgency} onChange={e => setUrgency(e.target.value)}><option value="">Urgencia</option>{(Object.keys(urgencyLabel) as Urgency[]).map(value => <option key={value} value={value}>{urgencyLabel[value]}</option>)}</select>
+      {myTowns.length > 0 && <button type="button" className={'chip-button ' + (zone ? 'on' : '')} aria-pressed={zone} onClick={() => setZone(!zone)}>Mi zona ({myTowns.length} {myTowns.length === 1 ? 'municipio' : 'municipios'})</button>}
       {(town || kind || status || topic || urgency) && <button className="button outline" onClick={() => { setTown(''); setKind(''); setStatus(''); setTopic(''); setUrgency('') }}>Limpiar</button>}</div>
     {state === 'loading' ? <Loading text="Cargando reportes…" /> : state === 'error' ? <ErrorState text="No pudimos cargar los reportes." retry={retry} /> : <>
       <p className="results">{shown.length} {shown.length === 1 ? 'reporte' : 'reportes'}</p><div className="event-grid">{shown.map(need => <NeedCard key={need.id} need={need} events={events} />)}</div>
