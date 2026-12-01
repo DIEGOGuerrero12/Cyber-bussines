@@ -81,3 +81,24 @@ Son **solo documentación**: en la aplicación no hay cobro ni límites y cualqu
 ## Pruebas de punta a punta (contra tu Supabase)
 `scripts/e2e.mjs`, `e2e-projects.mjs`, `e2e-needs.mjs`, `e2e-moderation.mjs`, `e2e-reports.mjs` y `e2e-queries.mjs`.
 Las que necesitan administrador reciben `E2E_ADMIN_EMAIL` y `E2E_ADMIN_PASSWORD`. La migración `010` agrega check-in por QR, grupos, reportes con folio y perfil público.
+
+## IA en la plataforma
+Toda la IA (Groq) pasa por funciones de Supabase que exigen sesión y guardan la llave como secreto:
+
+```sh
+supabase secrets set GROQ_API_KEY=tu_llave
+supabase functions deploy eco-asistente
+supabase functions deploy ia-asistente
+```
+
+| Dónde | Qué hace |
+|---|---|
+| Crear jornada (paso 3) | **EcoAsistente**: cantidades calculadas en código; la IA solo las explica |
+| `#/reportar` | **Completar con IA** (título, tema, tipo, urgencia y apoyos), **dictado por voz** y aviso de reportes parecidos |
+| Reporte de impacto | **Resumen ejecutivo** con IA; se descarta si menciona una cifra que no está en los datos verificados |
+| Comentarios y seguimiento | **Revisar con IA** marca lo que conviene moderar (nunca oculta nada) |
+| Bandeja del administrador | **Priorizar con IA** los reportes pendientes |
+| `#/eventos` y resumen | **Asistente de ayuda** (cómo participar, qué llevar, qué jornada te conviene) |
+| `#/necesidades` (organizaciones) | **Recomendaciones** por reglas explicables (zona, apoyos que ya ofreciste, urgencia): no usa IA |
+
+Reglas: la IA solo **sugiere** y la persona decide; no inventa cifras (se validan); no recibe contactos ni datos personales; todo lo que devuelve se valida contra catálogos antes de mostrarse. Pruebas: `node --env-file=.env scripts/e2e-ia.mjs` (usa Groq real).

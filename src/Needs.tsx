@@ -14,6 +14,10 @@ import { byUrgency, coverage, distanceKm, headline, kindLabel, primaryAction, re
 import type { ReportKind, SupportKind, Topic, Urgency } from './lib/needs'
 import { DemoBadge, ErrorState, EventCard, Loading, ModerationBar, go, linkToEvent, timeAgo } from './ui'
 import * as mod from './lib/moderation'
+import { AiReviewButton, DictateButton, FlagBadge, Recommendations, ReportAssist } from './ia/Widgets'
+import type { Flags } from './ia/Widgets'
+import { similarNeeds } from './ia/guards'
+import type { ReportSuggestion } from './ia/guards'
 
 type Notify = (text: string, kind?: 'ok' | 'error') => void
 const failure = (problem: unknown) => problem instanceof Error ? problem.message : 'Ocurrió un error inesperado.'
@@ -53,6 +57,7 @@ export function NeedsBoard({ needs, events, me, state, retry }: { needs: Need[];
   const shown = [...open].sort(byUrgency).filter(need => (!zone || !myTowns.length || myTowns.includes(need.town)) && (!town || need.town === town) && (!kind || need.items.some(item => item.kind === kind)) && (!status || need.status === status) && (!topic || need.topic === topic) && (!urgency || need.urgency === urgency))
   const org = api.isOrg(me)
   return <><div className="section-heading"><div><span className="eyebrow">Caja de sugerencias</span><h1>{org ? 'Necesidades de la comunidad' : 'Necesidades ambientales'}</h1><p>{org ? 'Reportes ciudadanos que esperan apoyo. Ofrece lo que puedas aportar.' : 'Lo que vecinas y vecinos han detectado, y cómo va su atención.'}</p></div><a className="button primary" href="#/reportar"><Megaphone size={16} />Reportar una necesidad</a></div>
+    {org && me && <Recommendations needs={needs} me={me} />}
     <div className="card filters mb-5"><select aria-label="Municipio" value={town} onChange={e => setTown(e.target.value)}><option value="">Municipio</option>{Array.from(new Set(open.map(need => need.town))).sort().map(item => <option key={item}>{item}</option>)}</select>
       <select aria-label="Tipo de apoyo" value={kind} onChange={e => setKind(e.target.value)}><option value="">Tipo de apoyo</option>{supportKinds.map(item => <option key={item} value={item}>{kindLabel[item]}</option>)}</select>
       <select aria-label="Estado" value={status} onChange={e => setStatus(e.target.value)}><option value="">Estado</option>{(['buscando', 'ofrecido', 'programada', 'resultado', 'atendido'] as const).map(item => <option key={item} value={item}>{statusLabel[item]}</option>)}</select>
@@ -78,6 +83,11 @@ export function ReportNeed({ me, needs, start, notify, onCreated }: { me: Profil
   const [busy, setBusy] = useState(false)
   const [mine, setMine] = useState<Set<string>>(new Set())
   const set = (key: keyof typeof f, value: string) => setF(previous => ({ ...previous, [key]: value }))
+  const similar = useMemo(() => similarNeeds(f.title + ' ' + f.description, needs, f.town), [needs, f.title, f.description, f.town])
+  const applySuggestion = (s: ReportSuggestion) => {
+    setF(previous => ({ ...previous, title: previous.title.trim() ? previous.title : s.title, topic: s.topic, kind: s.kind, urgency: s.urgency }))
+    setItems(previous => { const next = { ...previous }; for (const item of s.items) next[item.kind] = { on: true, qty: previous[item.kind].qty || (item.qty ? String(item.qty) : ''), label: previous[item.kind].label || item.label }; return next })
+  }
   const nearby = useMemo(() => point ? needs.filter(need => !['pendiente', 'rechazada', 'atendido'].includes(need.status) && distanceKm(point, need) <= 0.5).slice(0, 3) : [], [needs, point])
 
   async function alsoSeen(need: Need) {
@@ -112,18 +122,20 @@ export function ReportNeed({ me, needs, start, notify, onCreated }: { me: Profil
         <ul className="plain mt-2">{nearby.map(need => <li key={need.id} className="flex flex-wrap items-center justify-between gap-2"><span><a className="link" href={'#/necesidad/' + need.folio}>{need.title}</a> · {need.supports} {need.supports === 1 ? 'persona lo observó' : 'personas lo observaron'}</span><button type="button" className="button outline" disabled={mine.has(need.id) || need.supportedByMe} onClick={() => void alsoSeen(need)}>{mine.has(need.id) || need.supportedByMe ? 'Ya lo sumaste' : 'También lo observé'}</button></li>)}</ul></div>}
       <h2 className="mt-6">2. ¿Qué está pasando?</h2>
       <div className="fields"><div className="wide" role="radiogroup" aria-label="Tipo de reporte"><strong className="text-sm">Tipo de reporte</strong><div className="intent-chips mt-2">{reportKinds.map(([value, label]) => <button type="button" role="radio" aria-checked={f.kind === value} key={value} className={'chip-button ' + (f.kind === value ? 'on' : '')} onClick={() => setF(previous => ({ ...previous, kind: value }))}>{label}</button>)}</div></div>
-        <label>Tema<select value={f.topic} onChange={e => setF(previous => ({ ...previous, topic: e.target.value as Topic }))}>{topics.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label><label className="wide">Título corto<input value={f.title} onChange={e => set('title', e.target.value)} maxLength={140} placeholder="Ej. Basura en el parque" required /></label>
+        <label>Tema<select value={f.topic} onChange={e => setF(previous => ({ ...previous, topic: e.target.value as Topic }))}>{topics.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label><label className="wide">Título corto<textarea rows={2} className="compact-field" value={f.title} onChange={e => set('title', e.target.value.replace(/\n/g, ' '))} maxLength={140} placeholder="Ej. Basura en el parque" required /></label>
         <label className="wide">Descripción<textarea value={f.description} onChange={e => set('description', e.target.value)} maxLength={1500} placeholder="Cuenta lo que observas y desde cuándo. Si puedes, propón cómo ayudar." required /></label>
+        <div className="wide ai-row"><ReportAssist text={f.title + '. ' + f.description} onApply={applySuggestion} /><DictateButton onText={text => set('description', (f.description + ' ' + text).trim())} /></div>
+        {similar.filter(item => !nearby.some(near => near.id === item.need.id)).length > 0 && <div className="wide notice"><strong>Se parece a reportes que ya existen.</strong> Si es el mismo problema, súmate en lugar de crear otro:<ul className="plain mt-2">{similar.filter(item => !nearby.some(near => near.id === item.need.id)).map(item => <li key={item.need.id} className="flex flex-wrap items-center justify-between gap-2"><span><a className="link" href={'#/necesidad/' + item.need.folio}>{item.need.title}</a> · {item.need.town}</span><button type="button" className="button outline" disabled={mine.has(item.need.id) || item.need.supportedByMe} onClick={() => void alsoSeen(item.need)}>{mine.has(item.need.id) || item.need.supportedByMe ? 'Ya lo sumaste' : 'También lo observé'}</button></li>)}</ul></div>}
         <label>Fotografía (opcional)<input type="file" accept="image/jpeg,image/png,image/webp" onChange={e => setFile(e.target.files?.[0] ?? null)} /></label>
         <label>¿Qué muestra la foto?<input value={f.caption} onChange={e => set('caption', e.target.value)} maxLength={200} placeholder="Fecha y qué se ve" /></label></div>
       <h2 className="mt-6">3. ¿Qué apoyo crees que hace falta?</h2>
       <div className="grid gap-2">{supportKinds.map(kind => <div key={kind} className={'item-row ' + (items[kind].on ? 'on' : '')}>
         <label className="check"><input type="checkbox" checked={items[kind].on} onChange={e => setItems({ ...items, [kind]: { ...items[kind], on: e.target.checked } })} />{kindLabel[kind]}</label>
-        {items[kind].on && kind !== 'orientacion' && <><input type="number" min="1" aria-label={'Cantidad de ' + kindLabel[kind]} placeholder="Cantidad" value={items[kind].qty} onChange={e => setItems({ ...items, [kind]: { ...items[kind], qty: e.target.value } })} /><input aria-label={'Detalle de ' + kindLabel[kind]} placeholder="Detalle (ej. costales)" maxLength={80} value={items[kind].label} onChange={e => setItems({ ...items, [kind]: { ...items[kind], label: e.target.value } })} /></>}</div>)}</div>
+        {items[kind].on && kind !== 'orientacion' && <><input type="number" min="1" aria-label={'Cantidad de ' + kindLabel[kind]} placeholder="Cantidad" value={items[kind].qty} onChange={e => setItems({ ...items, [kind]: { ...items[kind], qty: e.target.value } })} /><textarea rows={2} className="compact-field" aria-label={'Detalle de ' + kindLabel[kind]} placeholder="Detalle (ej. costales)" maxLength={80} value={items[kind].label} onChange={e => setItems({ ...items, [kind]: { ...items[kind], label: e.target.value.replace(/\n/g, ' ') } })} /></>}</div>)}</div>
       <h2 className="mt-6">4. ¿Para cuándo y cómo te contactamos?</h2>
       <div className="fields"><label>¿Para cuándo hace falta el apoyo?<input type="date" min={today()} value={f.neededBy} onChange={e => set('neededBy', e.target.value)} /></label>
         <label>Urgencia<select value={f.urgency} onChange={e => setF(previous => ({ ...previous, urgency: e.target.value as Urgency }))}>{(Object.keys(urgencyLabel) as Urgency[]).map(value => <option key={value} value={value}>{urgencyLabel[value]}</option>)}</select></label>
-        <label className="wide">¿Cómo te contactamos? (opcional)<input value={f.contact} onChange={e => set('contact', e.target.value)} maxLength={200} placeholder="Teléfono, WhatsApp o correo" /><small className="muted">Solo lo verán el administrador y la organización que coordine la atención.</small></label></div>
+        <label className="wide">¿Cómo te contactamos? (opcional)<input value={f.contact} onChange={e => set('contact', e.target.value)} maxLength={200} placeholder="Teléfono o correo" /><small className="muted">Solo lo verán el administrador y la organización que coordine la atención.</small></label></div>
       <p className="notice mt-4">Tu nombre aparecerá en el reporte para que la comunidad sepa quién lo hizo.</p>
       {error && <p className="notice error mt-4" role="alert">{error}</p>}
       <div className="wizard-actions"><span className="muted">Un administrador revisa el reporte antes de publicarlo.</span><button className="button primary" disabled={busy}>{busy ? 'Enviando…' : 'Enviar reporte'}</button></div>
@@ -131,10 +143,10 @@ export function ReportNeed({ me, needs, start, notify, onCreated }: { me: Profil
 }
 
 /* ───────────── Línea de tiempo ───────────── */
-function Timeline({ updates, canModerate, onChange }: { updates: NeedUpdate[] | null; canModerate: boolean; onChange: () => void | Promise<void> }) {
+function Timeline({ updates, canModerate, onChange, flags }: { updates: NeedUpdate[] | null; canModerate: boolean; onChange: () => void | Promise<void>; flags?: Flags }) {
   if (!updates) return <Loading />
   return <ol className="timeline">{updates.map(item => <li key={item.id} className={'tl-' + item.kind + (item.hidden ? ' is-hidden' : '')}><time dateTime={item.createdAt}>{new Date(item.createdAt).toLocaleDateString('es-MX', { day: 'numeric', month: 'short', year: 'numeric' })}</time>
-    <p className="break-words">{item.note}</p>{item.hidden && <small>Oculto: {item.hiddenReason}</small>}{canModerate && item.kind === 'comentario' && <ModerationBar hidden={item.hidden} reason={item.hiddenReason} onHide={reason => mod.setHidden('need_updates', item.id, true, reason).then(onChange)} onShow={() => mod.setHidden('need_updates', item.id, false).then(onChange)} label="Ocultar comentario" />}{item.actorName && item.kind !== 'estado' && <small>{item.actorName}</small>}{item.evidenceUrl && <img src={item.evidenceUrl} alt="Evidencia del resultado" loading="lazy" />}</li>)}
+    <p className="break-words">{item.note}</p><FlagBadge flag={flags?.[item.id]} />{item.hidden && <small>Oculto: {item.hiddenReason}</small>}{canModerate && item.kind === 'comentario' && <ModerationBar hidden={item.hidden} reason={item.hiddenReason} onHide={reason => mod.setHidden('need_updates', item.id, true, reason).then(onChange)} onShow={() => mod.setHidden('need_updates', item.id, false).then(onChange)} label="Ocultar comentario" />}{item.actorName && item.kind !== 'estado' && <small>{item.actorName}</small>}{item.evidenceUrl && <img src={item.evidenceUrl} alt="Evidencia del resultado" loading="lazy" />}</li>)}
     {!updates.length && <li><p className="muted">Todavía no hay movimientos.</p></li>}</ol>
 }
 
@@ -146,6 +158,7 @@ export function NeedPage({ folio, me, events, notify, reload }: PageProps) {
   const [updates, setUpdates] = useState<NeedUpdate[] | null>(null)
   const [failed, setFailed] = useState(false)
   const [contact, setContact] = useState('')
+  const [flags, setFlags] = useState<Flags>({})
   const load = useCallback(() => {
     setFailed(false)
     needsApi.loadNeed(folio, me?.id).then(found => { setNeed(found); if (found) { needsApi.loadNeedUpdates(found.id).then(setUpdates).catch(() => setUpdates([])); needsApi.loadNeedContact(found.id).then(setContact).catch(() => setContact('')) } }).catch(() => setFailed(true))
@@ -209,7 +222,7 @@ export function NeedPage({ folio, me, events, notify, reload }: PageProps) {
         {need.status === 'resultado' && <p className="muted mt-2">¿El problema persiste? Cuéntalo en un comentario abajo.</p>}</section>}
     </div>
     <aside className="grid gap-5 content-start">
-      <section className="card panel"><h2>Seguimiento</h2><div className="mt-3"><Timeline updates={updates} canModerate={coordinator || admin} onChange={refresh} /></div>
+      <section className="card panel"><h2>Seguimiento</h2>{(coordinator || admin) && updates && <AiReviewButton label="Revisar comentarios con IA" items={updates.filter(item => item.kind === 'comentario' && !item.hidden).map(item => ({ id: item.id, text: item.note }))} onFlags={setFlags} />}<div className="mt-3"><Timeline updates={updates} canModerate={coordinator || admin} onChange={refresh} flags={flags} /></div>
         {me && need.status !== 'pendiente' && need.status !== 'rechazada' && <CommentForm need={need} me={me} notify={notify} onDone={refresh} />}</section>
       <section className="card panel"><h2>Ubicación</h2><MapView className="map-board location-board mt-3" label={'Ubicación de ' + need.title} point={{ lat: need.lat, lng: need.lng }} /></section>
     </aside></div></>

@@ -82,3 +82,29 @@ export function distanceKm(a: { lat: number; lng: number }, b: { lat: number; ln
   const h = Math.sin(dLat / 2) ** 2 + Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(dLng / 2) ** 2
   return 6371 * 2 * Math.asin(Math.sqrt(h))
 }
+
+/* ───────────── Recomendaciones para organizaciones (reglas, sin IA: cada razón se puede explicar) ───────────── */
+export type RecoNeed = { id: string; status: string; town: string; urgency: Urgency; neededBy: string; supports: number; coordinatorId: string | null; items: Item[]; offers: (Offer & { orgId: string | null })[] }
+export type Reco = { id: string; score: number; reasons: string[] }
+
+/** Ordena las necesidades abiertas según zona, tipos de apoyo que la organización ya ofreció, urgencia y fecha. */
+export function recommendNeeds(needs: RecoNeed[], org: { id: string; towns: string[]; pastKinds: SupportKind[] }, today: string, limit = 3): Reco[] {
+  const soon = new Date(today + 'T12:00:00'); soon.setDate(soon.getDate() + 14)
+  const limitDate = soon.toISOString().slice(0, 10)
+  return needs.flatMap(need => {
+    if (!['buscando', 'ofrecido'].includes(need.status)) return []
+    if (need.offers.some(offer => offer.orgId === org.id && offer.status !== 'rechazada')) return []   // ya ofreció
+    const reasons: string[] = []
+    let score = 0
+    if (org.towns.includes(need.town)) { score += 3; reasons.push(`Está en tu zona (${need.town})`) }
+    const pending = coverage(need.items, need.offers).filter(cover => !cover.done)
+    const matching = pending.filter(cover => org.pastKinds.includes(cover.kind))
+    if (matching.length) { score += Math.min(4, matching.length * 2); reasons.push(`Falta ${matching.map(cover => kindLabel[cover.kind].toLowerCase()).join(' y ')}, como lo que ya has ofrecido`) }
+    else if (pending.length) { score += 1; reasons.push(`Aún falta ${pending.map(cover => kindLabel[cover.kind].toLowerCase()).join(', ')}`) }
+    if (need.urgency === 'alta') { score += 2; reasons.push('Es urgente') } else if (need.urgency === 'media') score += 1
+    if (need.neededBy && need.neededBy >= today && need.neededBy <= limitDate) { score += 2; reasons.push('Hace falta en las próximas dos semanas') }
+    if (need.supports >= 3) { score += 1; reasons.push(`${need.supports} personas lo observaron`) }
+    if (!need.coordinatorId && need.offers.every(offer => offer.mode !== 'coordinar')) { score += 1; reasons.push('Nadie se ha ofrecido a coordinar') }
+    return score > 0 && pending.length > 0 ? [{ id: need.id, score, reasons }] : []
+  }).sort((a, b) => b.score - a.score).slice(0, limit)
+}

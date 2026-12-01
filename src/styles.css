@@ -22,6 +22,8 @@
   select { text-overflow: ellipsis; }
   input, textarea, select, .button { max-width: 100%; }
   img, video, canvas, svg { max-width: 100%; }
+  /* El mapa dibuja sus capas dentro de contenedores de ancho 0: no se les puede limitar al ancho del padre. */
+  .leaflet-container svg, .leaflet-container canvas, .leaflet-container img, .leaflet-pane svg { max-width: none !important; max-height: none !important; }
   button, summary { cursor: pointer; }
   :focus-visible { outline: 3px solid #5D8237; outline-offset: 3px; }
   button:disabled { cursor: default; opacity: .55; }
@@ -504,6 +506,26 @@
   .pin-feat { width: 40px; height: 40px; border-color: #E7C34A; box-shadow: 0 0 0 3px #E7C34A99, 0 2px 8px #0005; position: relative; }
   .pin-feat:has(img)::after { display: none; }
   .pin-feat img { position: absolute; inset: 5px; width: 24px; height: 24px; border-radius: 50%; object-fit: cover; transform: rotate(45deg); background: #fff; }
+
+  /* ── IA ── */
+  .ai-box { @apply grid gap-2; }
+  .ai-row { @apply flex flex-wrap items-start gap-3; }
+  .ai-row .ai-box { @apply flex-1; min-width: 14rem; }
+  .ai-note { @apply inline-flex items-center gap-1 text-xs; color: #4C646C; }
+  .ai-review { @apply inline-flex flex-wrap items-center gap-1; }
+  .dictate.on { background: #FBE9E7; color: #8A2C1F; border-color: #8A2C1F; }
+  .badge.flag { @apply max-w-full; white-space: normal; }
+  .flag-medio { background: #F6EBC9; color: #715124; }
+  .flag-alto { background: #FBE9E7; color: #8A2C1F; }
+  .priority-list { @apply mt-3 grid gap-2; }
+  .badge.prio { @apply shrink-0; }
+  .prio-1 { background: #FBE9E7; color: #8A2C1F; }
+  .prio-2 { background: #F6EBC9; color: #715124; }
+  .prio-3, .prio-4, .prio-5 { background: #E3EAEC; color: #3F5961; }
+  .ai-summary { @apply grid gap-2 rounded-xl p-4; background: #F1F3F1; }
+  .reco { @apply mb-5; border-color: #5D8237; }
+  .help .ai-answer { @apply mt-3 grid gap-2 rounded-xl p-3; background: #E3EAEC; }
+  .block { display: block; }
 
 }
 

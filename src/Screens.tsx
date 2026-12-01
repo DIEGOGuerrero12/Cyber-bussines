@@ -19,6 +19,8 @@ import type { AttendeeRow, CertificateRow, EventInput, LogEntry, Measurement, Po
 import { Brand, Category, DemoBadge, ErrorState, EventCard, Loading, Metrics, ModerationBar, StatusBadge, go, linkToEvent, timeAgo } from './ui'
 import * as mod from './lib/moderation'
 import * as extras from './lib/extrasApi'
+import { AiReviewButton, FlagBadge, HelpAssistant } from './ia/Widgets'
+import type { Flags } from './ia/Widgets'
 import { CheckinPanel, download } from './Reports'
 import { attendanceCsv, groupSummary } from './lib/reports'
 import type { EventComment } from './lib/moderation'
@@ -91,6 +93,7 @@ export function Dashboard({ hours, me, mine, published, projects, tasks, returne
   const titleOf = (id: string) => projects.find(p => p.id === id)?.title ?? ''
   return <><div className="section-heading"><div><h1>Hola, {first}</h1><p>Tu próxima jornada y cómo seguir ayudando.</p></div><span className="badge">{me.role}</span></div>
     <p className="hours-chip"><Award size={16} /> Horas de voluntariado verificadas: <strong>{hours}</strong></p>
+    <div className="mb-5"><HelpAssistant events={published} /></div>
     <section className="card panel next-card">{next ? <><span className="eyebrow">Tu próxima jornada</span><h2>{next.title}</h2><p className="my-2"><strong>{longDate(next.date)}</strong> · {schedule(next)}</p>
       <ul className="plain"><li><MapPin size={15} className="inline" /> Punto de encuentro: {next.location || next.town}</li>{next.materials && <li>Lleva: {next.materials.replace(/\n/g, ', ')}</li>}{next.instructions && <li>Indicaciones: {next.instructions}</li>}</ul>
       <div className="flex flex-wrap gap-2 mt-3"><a className="button primary" href={linkToEvent(next)}>Ver indicaciones</a><a className="button outline" href={linkToEvent(next)}>Cancelar mi lugar</a></div></> : <><h2>Aún no tienes jornadas</h2><p className="my-2">Elige una jornada y apártate un lugar.</p><a className="button primary" href="#/eventos">Explorar jornadas</a></>}</section>
@@ -171,7 +174,7 @@ export function Explore({ events, projects, needs, verifiedProjects, map, filter
         {mode === 'resultados' && pickedProject && <div className="map-popup card"><strong>{pickedProject.title}</strong><p className="muted">{pickedProject.town}</p><a className="button primary w-full mt-2" href={'#/proyecto/' + pickedProject.id}>Ver resultado</a></div>}</section>
     </div>
   }
-  return <><div className="section-heading"><div><h1>Haz que tu tiempo cuente</h1><p>Encuentra jornadas en Hidalgo y consulta sus resultados.</p></div></div>{filterBar}<p className="results">{filtered.length} {filtered.length === 1 ? 'jornada disponible' : 'jornadas disponibles'}</p><div className="event-grid">{filtered.map(event => <EventCard key={event.id} event={event} />)}</div>{!filtered.length && <p className="card panel">No encontramos jornadas con esos filtros.</p>}</>
+  return <><div className="section-heading"><div><h1>Haz que tu tiempo cuente</h1><p>Encuentra jornadas en Hidalgo y consulta sus resultados.</p></div></div><div className="mb-5"><HelpAssistant events={events} /></div>{filterBar}<p className="results">{filtered.length} {filtered.length === 1 ? 'jornada disponible' : 'jornadas disponibles'}</p><div className="event-grid">{filtered.map(event => <EventCard key={event.id} event={event} />)}</div>{!filtered.length && <p className="card panel">No encontramos jornadas con esos filtros.</p>}</>
 }
 
 /* ───────────── Crear / editar jornada ───────────── */
@@ -367,6 +370,7 @@ function EventComments({ event, me, owner, enrolled, notify }: { event: Event; m
   const [file, setFile] = useState<File | null>(null)
   const [busy, setBusy] = useState(false)
   const moderator = owner || api.isAdmin(me)
+  const [flags, setFlags] = useState<Flags>({})
   const canPost = Boolean(me) && (owner || enrolled)
   const reload = () => mod.loadEventComments(event.id).then(setList).catch(problem => { setList(previous => previous ?? []); notify(failure(problem), 'error') })
   useEffect(() => { void reload() }, [event.id]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -382,6 +386,7 @@ function EventComments({ event, me, owner, enrolled, notify }: { event: Event; m
   const remove = async (comment: EventComment) => { if (!window.confirm('¿Eliminar este comentario? No se puede deshacer.')) return; try { await mod.deleteEventComment(comment.id); await reload() } catch (problem) { notify(failure(problem), 'error') } }
   return <section className="card panel"><h2>Comentarios y fotos</h2>
     <p className="muted my-2">Quienes participan comparten lo que vivieron. {moderator ? 'Como organización puedes ocultar o eliminar lo que no corresponda.' : 'La organización puede ocultar contenido inapropiado.'}</p>
+    {moderator && list && <AiReviewButton items={list.filter(item => !item.hidden).map(item => ({ id: item.id, text: item.body }))} onFlags={setFlags} />}
     {canPost ? <form className="grid gap-2 my-3" onSubmit={submit}><textarea aria-label="Comentario" value={text} onChange={e => setText(e.target.value)} maxLength={500} placeholder="Cuenta cómo te fue o comparte un dato útil…" required />
       <div className="grid gap-2 sm:grid-cols-2"><label className="grid gap-1 text-sm font-semibold">Fotografía (opcional)<input type="file" accept="image/jpeg,image/png,image/webp" onChange={e => setFile(e.target.files?.[0] ?? null)} /></label>{file && <label className="grid gap-1 text-sm font-semibold">¿Qué muestra la foto?<input value={caption} onChange={e => setCaption(e.target.value)} maxLength={200} placeholder="Qué se ve y dónde" /></label>}</div>
       <button className="button primary w-fit" disabled={busy}>{busy ? 'Publicando…' : 'Publicar'}</button></form>
@@ -389,7 +394,7 @@ function EventComments({ event, me, owner, enrolled, notify }: { event: Event; m
     {list === null ? <Loading /> : <ul className="comment-list">{list.map(item => <li key={item.id} className={'comment-item ' + (item.hidden ? 'is-hidden' : '')}>
       <div className="flex flex-wrap items-baseline justify-between gap-2"><strong>{item.authorName}</strong><small>{timeAgo(item.createdAt)}</small></div>
       {item.hidden && !moderator && <p className="notice">Tu comentario fue ocultado por la organización: {item.hiddenReason}</p>}
-      <p className="break-words">{item.body}</p>
+      <p className="break-words">{item.body}</p><FlagBadge flag={flags[item.id]} />
       {item.photoUrl && <figure><img src={item.photoUrl} alt={item.photoCaption || 'Fotografía de la jornada'} loading="lazy" /><figcaption>{item.photoCaption}</figcaption></figure>}
       {moderator ? <div className="mod-row"><ModerationBar hidden={item.hidden} reason={item.hiddenReason} onHide={reason => mod.setHidden('event_comments', item.id, true, reason).then(reload)} onShow={() => mod.setHidden('event_comments', item.id, false).then(reload)} /><button type="button" className="mod-open danger" onClick={() => void remove(item)}>Eliminar</button></div>
         : me?.id === item.authorId && <button type="button" className="mod-open danger" onClick={() => void remove(item)}>Eliminar mi comentario</button>}</li>)}
@@ -409,6 +414,7 @@ export function Community({ posts, me, stats, projects, reload, notify, targetPo
   const [filterTown, setFilterTown] = useState('')
   const [open, setOpen] = useState(targetComment ? targetPost ?? '' : '')
   const [reply, setReply] = useState('')
+  const [flags, setFlags] = useState<Flags>({})
   useEffect(() => {
     if (targetComment && posts?.length) document.getElementById('comment-' + targetComment)?.scrollIntoView({ block: 'center' })
   }, [posts?.length, targetComment])
@@ -430,7 +436,7 @@ export function Community({ posts, me, stats, projects, reload, notify, targetPo
       <div className="post-actions"><button className="icon-line" aria-pressed={post.liked} onClick={() => me ? void run(() => api.toggleLike(post.id, me.id, !post.liked)) : go('/acceso')}><Heart size={17} fill={post.liked ? 'currentColor' : 'none'} />{post.likes}</button><button className="icon-line" aria-expanded={open === post.id} onClick={() => { setOpen(open === post.id ? '' : post.id); setReply('') }}><MessageSquare size={16} />{post.comments.length} comentarios</button>
         {me?.id === post.authorId && post.kind !== 'pregunta' && <button className="icon-line" onClick={() => void run(() => api.setPostStatus(post.id, post.status === 'abierta' ? 'cerrada' : 'abierta'))}>{post.status === 'abierta' ? 'Marcar como atendida' : 'Reabrir'}</button>}
         {api.isOrg(me) && post.kind === 'propuesta' && post.status === 'abierta' && <button className="icon-line" onClick={() => void run(async () => { const id = await api.draftFromPost(post, me!.id, me!.organization); go('/crear/' + id) }, 'Se creó un borrador a partir de la propuesta.')}>Convertir en borrador de jornada</button>}</div>
-      {open === post.id && <div className="grid gap-3 mt-4">{post.comments.map(item => <div className="soft-tile" key={item.id} id={'comment-' + item.id}><strong>{item.name}</strong>{item.hidden && <p className="notice">{me?.id === item.authorId ? 'Tu comentario fue ocultado: ' : 'Comentario oculto: '}{item.hiddenReason}</p>}<p className="break-words">{item.text}</p>{canMod(post) && <ModerationBar hidden={item.hidden} reason={item.hiddenReason} onHide={reason => mod.setHidden('post_comments', item.id, true, reason).then(reload)} onShow={() => mod.setHidden('post_comments', item.id, false).then(reload)} />}<button type="button" className="icon-line mt-2" aria-label={item.liked ? 'Quitar me gusta del comentario' : 'Me gusta este comentario'} aria-pressed={item.liked} onClick={() => me ? void run(() => api.toggleCommentLike(item.id, me.id, !item.liked)) : go('/acceso')}><Heart size={17} fill={item.liked ? 'currentColor' : 'none'} />{item.likes}</button></div>)}{me ? <form className="composer" onSubmit={e => { e.preventDefault(); const text = reply.trim(); if (!text) return; setReply(''); void run(() => api.addComment(post.id, me.id, text)) }}><textarea rows={2} required maxLength={500} aria-label="Comentario" placeholder="Escribe un comentario…" value={reply} onChange={e => setReply(e.target.value)} /><button className="button outline">Comentar</button></form> : <a className="link" href="#/acceso">Inicia sesión para comentar</a>}</div>}
+      {open === post.id && <div className="grid gap-3 mt-4">{canMod(post) && post.comments.some(item => !item.hidden) && <AiReviewButton label="Revisar comentarios con IA" items={post.comments.filter(item => !item.hidden).map(item => ({ id: item.id, text: item.text }))} onFlags={next => setFlags(previous => ({ ...previous, ...next }))} />}{post.comments.map(item => <div className="soft-tile" key={item.id} id={'comment-' + item.id}><strong>{item.name}</strong>{item.hidden && <p className="notice">{me?.id === item.authorId ? 'Tu comentario fue ocultado: ' : 'Comentario oculto: '}{item.hiddenReason}</p>}<p className="break-words">{item.text}</p><FlagBadge flag={flags[item.id]} />{canMod(post) && <ModerationBar hidden={item.hidden} reason={item.hiddenReason} onHide={reason => mod.setHidden('post_comments', item.id, true, reason).then(reload)} onShow={() => mod.setHidden('post_comments', item.id, false).then(reload)} />}<button type="button" className="icon-line mt-2" aria-label={item.liked ? 'Quitar me gusta del comentario' : 'Me gusta este comentario'} aria-pressed={item.liked} onClick={() => me ? void run(() => api.toggleCommentLike(item.id, me.id, !item.liked)) : go('/acceso')}><Heart size={17} fill={item.liked ? 'currentColor' : 'none'} />{item.likes}</button></div>)}{me ? <form className="composer" onSubmit={e => { e.preventDefault(); const text = reply.trim(); if (!text) return; setReply(''); void run(() => api.addComment(post.id, me.id, text)) }}><textarea rows={2} required maxLength={500} aria-label="Comentario" placeholder="Escribe un comentario…" value={reply} onChange={e => setReply(e.target.value)} /><button className="button outline">Comentar</button></form> : <a className="link" href="#/acceso">Inicia sesión para comentar</a>}</div>}
     </article>)}
     {posts && !shown.length && <p className="card panel">{targetPost ? 'Esta publicación ya no está disponible.' : posts.length ? 'No hay publicaciones con ese filtro.' : 'Aún no hay publicaciones. Haz una pregunta, propón una jornada o pide apoyo.'}</p>}
   </div><aside className="grid gap-4 content-start"><section className="soft-tile panel"><Users size={20} /><h2>{stats ? num(stats.people) : '—'} {stats?.people === 1 ? 'persona' : 'personas'}</h2><p>Se han inscrito a jornadas ambientales en Hidalgo.</p></section>

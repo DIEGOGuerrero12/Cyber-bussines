@@ -67,13 +67,25 @@ export function MapView({ events = NO_EVENTS, selectedId, onSelect, point, onPic
     L.polygon(outline, { pane: 'mask', color: '#304F28', weight: 2.5, fill: false, interactive: false }).addTo(instance)
     instance.fitBounds(bounds, { padding: [8, 8] })
     layer.current = L.layerGroup().addTo(instance)
+    // Leaflet no se entera cuando el contenedor cambia de tamaño (menú lateral, carga diferida, giro de pantalla):
+    // sin esto el recorte gris quedaba con ancho 0 y se veía todo el país. Mientras nadie mueva el mapa, se reencuadra Hidalgo.
+    let touched = false
+    const touch = () => { touched = true }
+    host.current.addEventListener('pointerdown', touch)
+    host.current.addEventListener('wheel', touch, { passive: true })
+    const watcher = new ResizeObserver(() => {
+      instance.invalidateSize({ pan: false })
+      if (!touched) instance.fitBounds(bounds, { padding: [8, 8], animate: false })
+    })
+    watcher.observe(host.current)
     instance.on('click', (e: L.LeafletMouseEvent) => {
       if (!handlers.current.onPick) return
       if (inHidalgo(e.latlng.lat, e.latlng.lng)) handlers.current.onPick(Number(e.latlng.lat.toFixed(6)), Number(e.latlng.lng.toFixed(6)))
       else handlers.current.onOutside?.()
     })
     map.current = instance
-    return () => { instance.remove(); map.current = null }
+    const element = host.current
+    return () => { watcher.disconnect(); element.removeEventListener('pointerdown', touch); element.removeEventListener('wheel', touch); instance.remove(); map.current = null }
   }, [])
 
   useEffect(() => {
