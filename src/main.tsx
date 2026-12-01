@@ -5,7 +5,7 @@ import { BarChart3, Bell, CalendarDays, FolderKanban, House, Leaf, LogOut, Map, 
 import { AuthProvider, useAuth } from './auth'
 import { AuthScreen } from './AuthScreens'
 import { CreateProject, ProjectPage, ProjectsList } from './Projects'
-import { NeedPage, NeedsBoard, ReportNeed } from './Needs'
+import { NeedPage, NeedsBoard, ReportNeed, ReviewPage, reviewTasks } from './Needs'
 import { PlansPage } from './Plans'
 import * as extras from './lib/extrasApi'
 import { volunteerHours } from './lib/reports'
@@ -36,9 +36,9 @@ const ReportPage = lazy(() => import('./Reports').then(module => ({ default: mod
 
 const navItems = [
   ['resumen', 'Resumen', House], ['eventos', 'Explorar jornadas', CalendarDays], ['mapa', 'Mapa ambiental', Map], ['necesidades', 'Necesidades', Megaphone], ['reportar', 'Reportar necesidad', Pin], ['proyectos', 'Proyectos', FolderKanban],
-  ['crear', 'Crear jornada', Plus], ['mis-eventos', 'Mis jornadas', Leaf], ['seguimiento', 'Seguimiento', BarChart3], ['comunidad', 'Comunidad', MessageSquare], ['admin', 'Revisión', ShieldCheck],
+  ['crear', 'Crear jornada', Plus], ['mis-eventos', 'Mis jornadas', Leaf], ['seguimiento', 'Seguimiento', BarChart3], ['comunidad', 'Comunidad', MessageSquare], ['admin', 'Revisión', ShieldCheck], ['revision', 'Reportes por revisar', ShieldCheck],
 ] as const
-const protectedPages = ['resumen', 'crear', 'mis-eventos', 'seguimiento', 'admin', 'avisos', 'cuenta', 'reportar', 'constancias']
+const protectedPages = ['resumen', 'crear', 'mis-eventos', 'seguimiento', 'admin', 'revision', 'avisos', 'cuenta', 'reportar', 'constancias']
 const authPages = ['acceso', 'registro', 'recuperar']
 const titles: Record<string, string> = { evento: 'Detalle de la jornada', proyecto: 'Proyecto', indicadores: 'Indicador', verificar: 'Verificación', avisos: 'Avisos', cuenta: 'Mi cuenta', necesidad: 'Seguimiento del reporte', reportar: 'Reportar una necesidad', reporte: 'Reporte de impacto', constancias: 'Constancias', checkin: 'Registro de asistencia', organizacion: 'Perfil de la organización', planes: 'Planes' }
 
@@ -57,6 +57,7 @@ function Shell({ page, me, noticeCount, onExit, children }: { page: string; me: 
   const visible = navItems.filter(([id]) => {
     if (id === 'crear') return canCreate || !me
     if (id === 'admin') return api.isAdmin(me)
+    if (id === 'revision') return api.isOrg(me)
     if (id === 'reportar') return api.canReportNeed(me)
     if (['resumen', 'mis-eventos', 'seguimiento'].includes(id)) return Boolean(me) && !api.isAdmin(me)
     return true
@@ -299,7 +300,7 @@ function App() {
     return published.filter(event => lists.enrolled.includes(event.id) && event.status === 'Activo' && event.date >= today() && event.date <= limit)
   }, [published, lists.enrolled])
 
-  const needsToReview = needs.filter(need => need.status === 'pendiente' || need.status === 'resultado' || (!need.coordinatorId && need.offers.some(offer => offer.mode === 'coordinar' && offer.status === 'propuesta'))).length
+  const needsToReview = (t => t.pending.length + t.coordination.length + t.results.length)(reviewTasks(needs, me))
   const withToasts = (view: ReactNode) => <>{view}<Toasts items={toasts} dismiss={dismiss} /></>
 
   if (auth.recovery) return withToasts(<AuthScreen mode="reset" next="" creating={false} />)
@@ -322,7 +323,7 @@ function App() {
     if (!me) return <Redirect to={page === 'crear' ? '/acceso/crear' : '/acceso'} />
   }
 
-  const dataPages = ['constancias', 'necesidades', 'necesidad', 'reportar', 'avisos', 'resumen', 'eventos', 'mapa', 'mis-eventos', 'seguimiento', 'evento', 'crear', 'proyectos', 'proyecto']
+  const dataPages = ['revision', 'constancias', 'necesidades', 'necesidad', 'reportar', 'avisos', 'resumen', 'eventos', 'mapa', 'mis-eventos', 'seguimiento', 'evento', 'crear', 'proyectos', 'proyecto']
   const loadingData = events === null && load !== 'error'
   const event = (events ?? []).find(item => item.id === id)
   async function signOut() {
@@ -393,6 +394,7 @@ function App() {
       try { await api.deleteEvent(item.id); await refresh(); notify('Borrador eliminado.') } catch (error) { problem(error) }
     }} />; break
     case 'comunidad': view = <Community key={path} targetPost={id} targetComment={subpage} posts={communityFeed?.path === path ? communityFeed.posts : null} me={me} stats={stats} projects={projects} reload={refreshPosts} notify={notify} />; break
+    case 'revision': view = api.isOrg(me) ? <ReviewPage needs={needs} me={me} /> : forbidden('Esta sección es para instituciones y empresas'); break
     case 'admin': view = api.isAdmin(me) ? <AdminPanel notify={notify} needs={needs} onChanged={() => { void refresh(); void refreshExtras() }} /> : forbidden('Esta sección es solo para administradores'); break
     case 'reporte': view = <ReportPage key={id} folio={id ?? ''} signedIn={Boolean(me)} />; break
     case 'organizacion': view = <OrgPage key={id} orgId={id ?? ''} />; break
