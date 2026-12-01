@@ -23,6 +23,8 @@ type Props = {
   onMarker?: (id: string) => void
   className?: string
   label: string
+  /** Acerca el mapa a un lugar (p. ej. el municipio elegido) sin marcar ningún punto. */
+  focus?: { lat: number; lng: number; zoom: number } | null
 }
 
 const icon = (category: string, selected: boolean) => L.divIcon({
@@ -47,8 +49,9 @@ const featuredIcon = (category: string, selected: boolean, logo: string) => {
 }
 const NO_SITES: NonNullable<Props['sites']> = []
 
-export function MapView({ events = NO_EVENTS, selectedId, onSelect, point, onPick, onOutside, sites = NO_SITES, markers = NO_MARKERS, selectedMarker, onMarker, featured = NO_FEATURED, className = '', label }: Props) {
+export function MapView({ events = NO_EVENTS, selectedId, onSelect, point, onPick, onOutside, sites = NO_SITES, markers = NO_MARKERS, selectedMarker, onMarker, featured = NO_FEATURED, className = '', label, focus }: Props) {
   const host = useRef<HTMLDivElement>(null)
+  const touchedRef = useRef(false)
   const map = useRef<L.Map | null>(null)
   const layer = useRef<L.LayerGroup | null>(null)
   const pickMarker = useRef<L.Marker | null>(null)
@@ -69,13 +72,12 @@ export function MapView({ events = NO_EVENTS, selectedId, onSelect, point, onPic
     layer.current = L.layerGroup().addTo(instance)
     // Leaflet no se entera cuando el contenedor cambia de tamaño (menú lateral, carga diferida, giro de pantalla):
     // sin esto el recorte gris quedaba con ancho 0 y se veía todo el país. Mientras nadie mueva el mapa, se reencuadra Hidalgo.
-    let touched = false
-    const touch = () => { touched = true }
+    const touch = () => { touchedRef.current = true }
     host.current.addEventListener('pointerdown', touch)
     host.current.addEventListener('wheel', touch, { passive: true })
     const watcher = new ResizeObserver(() => {
       instance.invalidateSize({ pan: false })
-      if (!touched) instance.fitBounds(bounds, { padding: [8, 8], animate: false })
+      if (!touchedRef.current) instance.fitBounds(bounds, { padding: [8, 8], animate: false })
     })
     watcher.observe(host.current)
     instance.on('click', (e: L.LeafletMouseEvent) => {
@@ -121,6 +123,13 @@ export function MapView({ events = NO_EVENTS, selectedId, onSelect, point, onPic
       instance.flyTo([point.lat, point.lng], Math.max(instance.getZoom(), 13), { duration: .6 })
     }
   }, [point?.lat, point?.lng]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    const instance = map.current
+    if (!instance || !focus) return
+    touchedRef.current = true
+    instance.flyTo([focus.lat, focus.lng], focus.zoom, { duration: .6 })
+  }, [focus?.lat, focus?.lng, focus?.zoom]) // eslint-disable-line react-hooks/exhaustive-deps
 
   return <div ref={host} className={'leaflet-host ' + className} role="application" aria-label={label} />
 }

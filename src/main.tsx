@@ -29,7 +29,7 @@ import type { Plan } from './eco/plan'
 import './styles.css'
 
 const navItems = [
-  ['resumen', 'Resumen', House], ['eventos', 'Explorar jornadas', CalendarDays], ['mapa', 'Mapa ambiental', Map], ['necesidades', 'Necesidades', Megaphone], ['proyectos', 'Proyectos', FolderKanban],
+  ['resumen', 'Resumen', House], ['eventos', 'Explorar jornadas', CalendarDays], ['mapa', 'Mapa ambiental', Map], ['necesidades', 'Necesidades', Megaphone], ['reportar', 'Reportar necesidad', Pin], ['proyectos', 'Proyectos', FolderKanban],
   ['crear', 'Crear jornada', Plus], ['mis-eventos', 'Mis jornadas', Leaf], ['seguimiento', 'Seguimiento', BarChart3], ['comunidad', 'Comunidad', MessageSquare], ['admin', 'Revisión', ShieldCheck],
 ] as const
 const protectedPages = ['resumen', 'crear', 'mis-eventos', 'seguimiento', 'admin', 'avisos', 'cuenta', 'reportar', 'constancias']
