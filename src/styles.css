@@ -50,8 +50,8 @@
   .icon-line { @apply inline-flex items-center gap-2; }
   .icon-line svg { @apply shrink-0; }
   .brand { @apply inline-flex w-fit items-center gap-2.5 text-white; line-height: 1; }
-  .brand-icon { @apply grid size-10 shrink-0 place-items-center; }
-  .brand-icon img { @apply size-full object-contain; }
+  .brand-icon { @apply grid size-11 shrink-0 place-items-center; }
+  .brand-icon img { @apply size-full object-cover; object-position: 85% center; }
   .brand-wordmark { @apply h-auto w-28; }
   .brand-wordmark, .brand-icon img { filter: drop-shadow(0 0 1px var(--color-mist)); }
   .brand strong { font-size: 1.25rem; letter-spacing: -.04em; }
