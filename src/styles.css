@@ -150,7 +150,7 @@
   .app-header small, .app-header strong { @apply block; }
   .app-header strong { @apply font-semibold; }
   .header-actions { @apply relative flex items-center gap-2.5 text-sm; }
-  .mobile-menu-toggle.button { @apply hidden size-11 shrink-0 p-0 max-lg:inline-flex; }
+  .mobile-menu-toggle.button { @apply relative hidden size-11 shrink-0 p-0 max-lg:inline-flex; }
   .mobile-menu {
     @apply fixed inset-y-0 left-0 m-0 h-full max-h-none w-[min(20rem,calc(100%-2rem))] max-w-none overflow-y-auto bg-forest px-4 text-white;
     padding-block: max(1rem, env(safe-area-inset-top)) max(1rem, env(safe-area-inset-bottom));
@@ -463,7 +463,6 @@
   .composer input { flex: 1 1 65%; }
 }
 
-.mobile-tabs { display: none; }
 @keyframes mobile-menu-enter {
   from { transform: translateX(-100%); }
   to { transform: translateX(0); }
@@ -476,34 +475,6 @@
 
 @media (max-width: 1023px) {
   .desktop-bell { display: none; }
-  .app-shell { --mobile-tabs-height: 4.25rem; padding-bottom: calc(var(--mobile-tabs-height) + env(safe-area-inset-bottom, 0px)); }
-  .mobile-tabs {
-    position: fixed;
-    z-index: 35;
-    inset: auto 0 0;
-    display: grid;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
-    min-height: calc(var(--mobile-tabs-height) + env(safe-area-inset-bottom, 0px));
-    padding: .3rem max(.25rem, env(safe-area-inset-right, 0px)) max(.3rem, env(safe-area-inset-bottom, 0px)) max(.25rem, env(safe-area-inset-left, 0px));
-    border-top: 1px solid #dce5da;
-    background: #fff;
-    box-shadow: 0 -4px 18px #123b2d12;
-  }
-  .mobile-tabs a {
-    display: flex;
-    min-height: 3rem;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: .15rem;
-    border-radius: .6rem;
-    color: #435c51;
-    font-size: clamp(.65rem, 2.7vw, .78rem);
-    line-height: 1.1;
-  }
-  .mobile-tab-icon { position: relative; display: grid; width: 2.8rem; height: 1.9rem; place-items: center; border-radius: .75rem; }
-  .mobile-tab-icon .bell-dot { right: .5rem; top: .15rem; }
-  .mobile-tabs a[aria-current] { color: #123b2d; font-weight: 700; }
-  .mobile-tabs a[aria-current] .mobile-tab-icon { background: #e7f4da; }
-  .app-shell + .toasts { bottom: calc(5rem + env(safe-area-inset-bottom, 0px)); }
+  .app-shell { padding-bottom: env(safe-area-inset-bottom, 0px); }
+  .app-shell + .toasts { bottom: max(1rem, env(safe-area-inset-bottom, 0px)); }
 }

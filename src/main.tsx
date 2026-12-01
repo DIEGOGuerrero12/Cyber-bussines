@@ -4,7 +4,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { BarChart3, Bell, CalendarDays, FolderKanban, House, Leaf, LogOut, Map, Megaphone, Menu, MessageSquare, Pin, Plus, ShieldCheck, UserRound, X } from 'lucide-react'
-import type { LucideIcon } from 'lucide-react'
 import { AuthProvider, useAuth } from './auth'
 import { AuthScreen } from './AuthScreens'
 import { AdminPanel, IndicatorPage, VerifyCertificate } from './Admin'
@@ -57,13 +56,6 @@ function Shell({ page, me, noticeCount, onExit, children }: { page: string; me: 
     title={label} aria-current={id === page ? 'page' : undefined} onClick={closeMobileMenu}>
     <Icon size={18} aria-hidden="true" /><span className="sidebar-label">{label}</span>
   </a>)
-  const mobileItems: [string, LucideIcon, string, boolean][] = [
-    ['Inicio', House, me ? '#/resumen' : '#/', page === 'resumen'],
-    ['Jornadas', CalendarDays, '#/eventos', page === 'eventos' || page === 'evento'],
-    ['Mapa', Map, '#/mapa', page === 'mapa'],
-    me ? ['Avisos', Bell, '#/avisos', page === 'avisos'] : ['Comunidad', MessageSquare, '#/comunidad', page === 'comunidad'],
-    ['Cuenta', UserRound, me ? '#/cuenta' : '#/acceso', ['cuenta', 'crear', 'mis-eventos', 'seguimiento', 'proyectos', 'proyecto', 'admin'].includes(page) || Boolean(me && page === 'comunidad')],
-  ]
   return <div className="app-shell" data-menu-pinned={menuPinned}>
     <aside className="sidebar" data-suppress-hover={suppressMenuHover} onPointerLeave={() => setSuppressMenuHover(false)}>
       <Brand />
@@ -87,9 +79,10 @@ function Shell({ page, me, noticeCount, onExit, children }: { page: string; me: 
     </aside>
     <div className="app-main"><header className="app-header">
       <div className="flex min-w-0 items-center gap-2">
-        <button type="button" className="button outline mobile-menu-toggle" aria-label="Abrir menú"
+        <button type="button" className="button outline mobile-menu-toggle" aria-label={noticeCount ? `Abrir menú (${noticeCount} avisos)` : 'Abrir menú'}
           aria-haspopup="dialog" aria-controls="mobile-menu" onClick={() => mobileMenu.current?.showModal()}>
           <Menu size={20} aria-hidden="true" />
+          {noticeCount > 0 && <i className="bell-dot" aria-hidden="true" />}
         </button>
         <div><small>Yoltlalli Hidalgo</small><strong>{title}</strong></div>
       </div>
@@ -107,17 +100,18 @@ function Shell({ page, me, noticeCount, onExit, children }: { page: string; me: 
       </div>
       <nav aria-label="Secciones del panel">{sectionLinks}</nav>
       <nav aria-label="Sitio y cuenta">
+        {me && <a href="#/avisos" onClick={closeMobileMenu} aria-current={page === 'avisos' ? 'page' : undefined}>
+          <Bell size={18} aria-hidden="true" />Avisos{noticeCount > 0 && ` (${noticeCount})`}
+        </a>}
+        <a href={me ? '#/cuenta' : '#/acceso'} onClick={closeMobileMenu} aria-current={page === 'cuenta' ? 'page' : undefined}>
+          <UserRound size={18} aria-hidden="true" />{me ? 'Mi cuenta' : 'Iniciar sesión'}
+        </a>
         <a href="#/" onClick={closeMobileMenu}><House size={18} aria-hidden="true" />Volver al sitio público</a>
         {me && <button type="button" onClick={() => { closeMobileMenu(); onExit() }}>
           <LogOut size={18} aria-hidden="true" />Cerrar sesión
         </button>}
       </nav>
     </dialog>
-    <nav className="mobile-tabs" aria-label="Navegación principal">
-      {mobileItems.map(([label, Icon, href, current]) => <a key={label} href={href} aria-current={current ? 'page' : undefined} aria-label={label === 'Avisos' && noticeCount ? `Avisos (${noticeCount})` : undefined}>
-        <span className="mobile-tab-icon"><Icon size={22} aria-hidden="true" />{label === 'Avisos' && noticeCount > 0 && <i className="bell-dot" />}</span><span>{label}</span>
-      </a>)}
-    </nav>
   </div>
 }
 

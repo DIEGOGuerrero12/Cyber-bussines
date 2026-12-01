@@ -16,7 +16,7 @@ Para desarrollo, en Supabase › Authentication › Providers › Email puedes d
 
 La instalación y el service worker se habilitan en la versión de producción. Prueba la versión local con `npm run build` y `npm run preview`. Para probar desde el celular, sirve `dist/` por HTTPS. En Android puedes instalar desde el botón de la portada o el menú del navegador. En iPhone o iPad con iOS o iPadOS 16.4 o posterior, abre el sitio en Safari, toca **Compartir → Agregar a pantalla de inicio** y abre Yoltlalli desde su icono.
 
-El aviso sin conexión se muestra después de la primera visita. Las consultas a Supabase y los mapas requieren internet. Después de iniciar sesión, abre **Avisos** en la barra inferior del celular o desde la campana en escritorio. Activa las notificaciones en ese dispositivo. En el mismo panel puedes activar los avisos de la comunidad para publicaciones nuevas, comentarios en tus publicaciones y likes en tus comentarios. Los avisos push aparecen en el centro de notificaciones del celular. Al cerrar sesión desde la app se desactiva el recordatorio en ese dispositivo.
+El aviso sin conexión se muestra después de la primera visita. Las consultas a Supabase y los mapas requieren internet. Después de iniciar sesión, abre **Avisos** en el menú superior del celular o desde la campana en escritorio. Activa las notificaciones en ese dispositivo. En el mismo panel puedes activar los avisos de la comunidad para publicaciones nuevas, comentarios en tus publicaciones y likes en tus comentarios. Los avisos push aparecen en el centro de notificaciones del celular. Al cerrar sesión desde la app se desactiva el recordatorio en ese dispositivo.
 
 ### Configurar el envío push
 
