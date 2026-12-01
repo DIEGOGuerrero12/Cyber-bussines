@@ -265,16 +265,13 @@
   .toast { @apply flex items-start justify-between gap-3 rounded-xl px-4 py-3 text-sm font-medium text-white shadow-lg; background: #304F28; }
   .toast.error { background: #8a2c1f; }
   .toast button { @apply text-lg leading-none; }
-  .loading { @apply flex min-h-40 flex-col items-center justify-center gap-3 text-sm; color: #4C646C; }
-  .loading-logo { @apply relative grid size-14 place-items-center; }
-  .loading-logo img { @apply rounded-xl; }
-  .loading-logo::after {
-    content: '';
-    @apply absolute inset-0 rounded-full border-2 border-[#CFD5D1];
+  .loading { @apply flex min-h-40 items-center justify-center; }
+  .loading-spinner {
+    @apply size-10 rounded-full border-2 border-[#CFD5D1];
     border-top-color: #304F28;
   }
   @media (prefers-reduced-motion: no-preference) {
-    .loading-logo::after { animation: loading-spin .9s linear infinite; }
+    .loading-spinner { animation: loading-spin .9s linear infinite; }
   }
   @keyframes loading-spin { to { transform: rotate(360deg); } }
 

@@ -62,8 +62,8 @@ export function Toasts({ items, dismiss }: { items: Toast[]; dismiss: (id: numbe
 
 export function Loading({ text = 'Cargando…' }: { text?: string }) {
   return <div className="loading" role="status">
-    <span className="loading-logo" aria-hidden="true"><img src={logoUrl} alt="" width={44} height={44} /></span>
-    <span>{text}</span>
+    <span className="loading-spinner" aria-hidden="true" />
+    <span className="sr-only">{text}</span>
   </div>
 }
 
