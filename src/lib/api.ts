@@ -10,6 +10,8 @@ export const roleToDb = (role: Role) => toDb[role]
 
 export type OrgStatus = 'pendiente' | 'aprobada' | 'rechazada'
 export type Profile = { id: string; name: string; role: Role; organization: string; orgStatus: OrgStatus; orgNote: string; logoUrl: string; towns: string[] }
+/** Solo la ciudadanía (o quien aún no inicia sesión) reporta necesidades. */
+export const canReportNeed = (profile: Profile | null) => !profile || profile.role === 'Ciudadano'
 export const isOrg = (profile: Profile | null) => profile?.role === 'Empresa' || profile?.role === 'Institución'
 export const isAdmin = (profile: Profile | null) => profile?.role === 'Administrador'
 

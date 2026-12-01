@@ -14,6 +14,7 @@ import { headline, primaryAction, statusLabel } from './lib/needs'
 import type { Plan } from './eco/plan'
 import { selectedMaterials } from './eco/plan'
 import { inHidalgo, municipalities, streetViewUrl } from './lib/hidalgo'
+import { useAuth } from './auth'
 import * as api from './lib/api'
 import type { AttendeeRow, CertificateRow, EventInput, LogEntry, Measurement, Post, PostKind, Profile, Project, Stats, Task } from './lib/api'
 import { Brand, Category, DemoBadge, ErrorState, EventCard, Loading, Metrics, ModerationBar, StatusBadge, go, linkToEvent, timeAgo } from './ui'
@@ -32,12 +33,13 @@ export type LoadState = 'loading' | 'error' | 'ok'
 
 /* ───────────── Portada ───────────── */
 export function Landing({ events, needs, stats, state, retry, signedIn, canCreate }: { events: Event[]; needs: Need[]; stats: Stats | null; state: LoadState; retry: () => void; signedIn: boolean; canCreate: boolean }) {
+  const viewer = useAuth().profile
   const create = canCreate ? '#/crear' : signedIn ? '#/resumen' : '#/acceso/crear'
   const v = (n: number | undefined, suffix = '') => n === undefined ? '—' : num(n) + suffix
   const survival = stats && stats.reviewed > 0 ? Math.round(stats.alive / stats.reviewed * 100) + '%' : 'Sin datos'
   return <>
     <header className="public-header"><div className="wrap public-nav"><Brand /><nav aria-label="Navegación pública"><a href="#/necesidades">Necesidades</a><a href="#/eventos">Jornadas</a><a href="#/planes">Planes</a><a href="#/proyectos">Proyectos</a><a href="#/inicio/impacto">Nuestro impacto</a><a href="#/mapa">Mapa ambiental</a></nav><div className="flex items-center gap-3">{signedIn ? <a href="#/resumen" className="login-link">Mi espacio</a> : <a href="#/acceso" className="login-link">Iniciar sesión</a>}{(canCreate || !signedIn) && <a className="button light" href={create}>Crear jornada</a>}</div></div></header>
-    <section className="hero"><div className="wrap hero-grid"><div className="hero-copy"><span className="hero-tag"><span />Acciones locales, impacto que perdura</span><h1>¿Qué necesita<br />tu <em>comunidad</em>?</h1><p>Reporta lo que observas en tu colonia, ofrece apoyo y sigue cada caso hasta que se resuelva.</p><div className="flex flex-wrap gap-3"><a className="button light" href="#/reportar"><Megaphone size={17} />Reportar una necesidad</a><a className="button on-dark" href="#/necesidades"><Search size={17} />Ver dónde apoyar</a></div><p className="hero-sub"><a href="#/eventos">¿Buscas una jornada este fin de semana? Explora las jornadas</a>{(canCreate || !signedIn) && <> · <a href={create}>Crear jornada</a></>}</p><InstallApp /></div></div></section>
+    <section className="hero"><div className="wrap hero-grid"><div className="hero-copy"><span className="hero-tag"><span />Acciones locales, impacto que perdura</span><h1>¿Qué necesita<br />tu <em>comunidad</em>?</h1><p>Reporta lo que observas en tu colonia, ofrece apoyo y sigue cada caso hasta que se resuelva.</p><div className="flex flex-wrap gap-3">{api.canReportNeed(viewer) && <a className="button light" href="#/reportar"><Megaphone size={17} />Reportar una necesidad</a>}<a className="button on-dark" href="#/necesidades"><Search size={17} />Ver dónde apoyar</a></div><p className="hero-sub"><a href="#/eventos">¿Buscas una jornada este fin de semana? Explora las jornadas</a>{(canCreate || !signedIn) && <> · <a href={create}>Crear jornada</a></>}</p><InstallApp /></div></div></section>
     <div id="impacto" className="public-metrics"><div className="wrap"><Metrics items={[
       { label: 'Ejemplares plantados', value: v(stats?.planted), icon: Sprout, note: 'Verificados', href: '#/indicadores/plantacion' },
       { label: 'Supervivencia (revisados)', value: stats ? survival : '—', icon: Leaf, note: stats && stats.reviewed ? `${num(stats.alive)} de ${num(stats.reviewed)} revisados` : 'Verificada', href: '#/indicadores/supervivencia' },
@@ -112,6 +114,7 @@ export const blankFilters: Filters = { query: '', town: '', category: '', month:
 export type MapMode = 'necesidades' | 'jornadas' | 'resultados'
 
 export function Explore({ events, projects, needs, verifiedProjects, map, filters, setFilters, enrolled }: { events: Event[]; projects: Project[]; needs: Need[]; verifiedProjects: string[]; map: boolean; filters: Filters; setFilters: (filters: Filters) => void; enrolled: string[] }) {
+  const viewer = useAuth().profile
   const [selected, setSelected] = useState('')
   const [mode, setMode] = useState<MapMode>('jornadas')
   const { query, town, category, month, status, intent } = filters
@@ -156,7 +159,7 @@ export function Explore({ events, projects, needs, verifiedProjects, map, filter
     return <div className="map-layout"><section className="grid gap-3 content-start">
       <div className="mode-switch" role="tablist" aria-label="Qué mostrar en el mapa">{modes.map(([value, label]) => <button key={value} role="tab" aria-selected={mode === value} className={mode === value ? 'on' : ''} onClick={() => switchMode(value)}>{label}</button>)}</div>
       {mode === 'jornadas' && filterBar}
-      {mode !== 'jornadas' && <div className="card filters"><select aria-label="Municipio" value={town} onChange={e => set({ town: e.target.value })}><option value="">Todos los municipios</option>{towns.map(item => <option key={item}>{item}</option>)}</select>{mode === 'necesidades' && <a className="button primary" href="#/reportar"><Megaphone size={16} />Reportar una necesidad</a>}</div>}
+      {mode !== 'jornadas' && <div className="card filters"><select aria-label="Municipio" value={town} onChange={e => set({ town: e.target.value })}><option value="">Todos los municipios</option>{towns.map(item => <option key={item}>{item}</option>)}</select>{mode === 'necesidades' && api.canReportNeed(viewer) && <a className="button primary" href="#/reportar"><Megaphone size={16} />Reportar una necesidad</a>}</div>}
       <p className="results">{listCount} {mode === 'necesidades' ? (listCount === 1 ? 'reporte' : 'reportes') : mode === 'resultados' ? (listCount === 1 ? 'resultado' : 'resultados') : (listCount === 1 ? 'jornada' : 'jornadas')} en Hidalgo</p>
       <div className="grid gap-3">
         {mode === 'jornadas' && filtered.map(event => <button type="button" key={event.id} className={'map-item ' + (event.id === current?.id ? 'on' : '')} onClick={() => setSelected(event.id)}><EventCard event={event} compact /></button>)}

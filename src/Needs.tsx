@@ -56,7 +56,7 @@ export function NeedsBoard({ needs, events, me, state, retry }: { needs: Need[];
   const [zone, setZone] = useState(myTowns.length > 0)
   const shown = [...open].sort(byUrgency).filter(need => (!zone || !myTowns.length || myTowns.includes(need.town)) && (!town || need.town === town) && (!kind || need.items.some(item => item.kind === kind)) && (!status || need.status === status) && (!topic || need.topic === topic) && (!urgency || need.urgency === urgency))
   const org = api.isOrg(me)
-  return <><div className="section-heading"><div><span className="eyebrow">Caja de sugerencias</span><h1>{org ? 'Necesidades de la comunidad' : 'Necesidades ambientales'}</h1><p>{org ? 'Reportes ciudadanos que esperan apoyo. Ofrece lo que puedas aportar.' : 'Lo que vecinas y vecinos han detectado, y cómo va su atención.'}</p></div><a className="button primary" href="#/reportar"><Megaphone size={16} />Reportar una necesidad</a></div>
+  return <><div className="section-heading"><div><span className="eyebrow">Caja de sugerencias</span><h1>{org ? 'Necesidades de la comunidad' : 'Necesidades ambientales'}</h1><p>{org ? 'Reportes ciudadanos que esperan apoyo. Ofrece lo que puedas aportar.' : 'Lo que vecinas y vecinos han detectado, y cómo va su atención.'}</p></div>{api.canReportNeed(me) && <a className="button primary" href="#/reportar"><Megaphone size={16} />Reportar una necesidad</a>}</div>
     {org && me && <Recommendations needs={needs} me={me} />}
     <div className="card filters mb-5"><select aria-label="Municipio" value={town} onChange={e => setTown(e.target.value)}><option value="">Municipio</option>{Array.from(new Set(open.map(need => need.town))).sort().map(item => <option key={item}>{item}</option>)}</select>
       <select aria-label="Tipo de apoyo" value={kind} onChange={e => setKind(e.target.value)}><option value="">Tipo de apoyo</option>{supportKinds.map(item => <option key={item} value={item}>{kindLabel[item]}</option>)}</select>
@@ -67,7 +67,7 @@ export function NeedsBoard({ needs, events, me, state, retry }: { needs: Need[];
       {(town || kind || status || topic || urgency) && <button className="button outline" onClick={() => { setTown(''); setKind(''); setStatus(''); setTopic(''); setUrgency('') }}>Limpiar</button>}</div>
     {state === 'loading' ? <Loading text="Cargando reportes…" /> : state === 'error' ? <ErrorState text="No pudimos cargar los reportes." retry={retry} /> : <>
       <p className="results">{shown.length} {shown.length === 1 ? 'reporte' : 'reportes'}</p><div className="event-grid">{shown.map(need => <NeedCard key={need.id} need={need} events={events} />)}</div>
-      {!shown.length && <p className="card panel">No hay reportes con esos filtros. <a className="link" href="#/reportar">Reporta una necesidad</a>.</p>}</>}</>
+      {!shown.length && <p className="card panel">No hay reportes con esos filtros.{api.canReportNeed(me) && <> <a className="link" href="#/reportar">Reporta una necesidad</a>.</>}</p>}</>}</>
 }
 
 /* ───────────── Reportar una necesidad ───────────── */
