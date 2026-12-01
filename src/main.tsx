@@ -63,7 +63,7 @@ function Shell({ page, me, noticeCount, onExit, children }: { page: string; me: 
   </a>)
   return <div className="app-shell" data-menu-pinned={menuPinned}>
     <aside className="sidebar" data-suppress-hover={suppressMenuHover} onPointerLeave={() => setSuppressMenuHover(false)}>
-      <Brand />
+      <Brand compact />
       <button type="button" className="sidebar-toggle" aria-label="Fijar menú lateral" aria-pressed={menuPinned}
         title={menuPinned ? 'Desfijar menú lateral' : 'Fijar menú lateral'} onClick={() => {
           setSuppressMenuHover(menuPinned)
@@ -98,7 +98,7 @@ function Shell({ page, me, noticeCount, onExit, children }: { page: string; me: 
     </header><main className="app-content">{children}</main></div>
     <dialog ref={mobileMenu} id="mobile-menu" className="mobile-menu" aria-labelledby="mobile-menu-title">
       <div className="flex items-center justify-between gap-3">
-        <strong id="mobile-menu-title" className="icon-line"><img className="size-9 rounded-lg" src={logoUrl} alt="" width={36} height={36} />Menú</strong>
+        <strong id="mobile-menu-title" className="icon-line"><img className="brand-wordmark" src={logoUrl} alt="" width={440} height={223} />Menú</strong>
         <button type="button" className="sidebar-toggle" aria-label="Cerrar menú" onClick={closeMobileMenu}>
           <X size={20} aria-hidden="true" />
         </button>

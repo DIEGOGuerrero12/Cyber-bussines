@@ -44,8 +44,9 @@
   .icon-line { @apply inline-flex items-center gap-2; }
   .icon-line svg { @apply shrink-0; }
   .brand { @apply inline-flex w-fit items-center gap-2.5 text-white; line-height: 1; }
-  .brand > span { @apply grid size-10 shrink-0 place-items-center overflow-hidden rounded-xl bg-white/15; }
-  .brand img { @apply size-full; }
+  .brand-icon { @apply grid size-10 shrink-0 place-items-center overflow-hidden rounded-xl bg-white/15; }
+  .brand-icon img { @apply size-full; }
+  .brand-wordmark { @apply h-auto w-28 rounded-lg bg-white px-2 py-1; }
   .brand strong { font-size: 1.25rem; letter-spacing: -.04em; }
   .brand small { @apply mt-1 block text-[.64rem] font-bold tracking-[.22em] text-white/70; }
   .eyebrow { @apply mb-2 block text-xs font-bold uppercase tracking-[.18em] text-pine; }
@@ -117,7 +118,6 @@
   .app-main { @apply min-w-0; }
   .sidebar { @apply fixed inset-y-0 left-0 z-30 hidden flex-col bg-forest p-4 text-white lg:flex; width: var(--sidebar-compact); }
   .sidebar > .brand { @apply mb-3 mt-2 min-h-10 gap-3 whitespace-nowrap pl-0.5; }
-  .sidebar > .brand > span { @apply shrink-0; }
   .sidebar nav { @apply mb-4 mt-3 grid grid-cols-1 gap-1; }
   .sidebar nav a, .sidebar-toggle, .sidebar-bottom a, .sidebar-bottom button {
     @apply flex min-h-10 w-full items-center gap-3 rounded-xl px-[13px] py-2 text-left text-sm whitespace-nowrap text-white/82 hover:bg-white/10;
@@ -536,8 +536,7 @@
   .public-nav { width: calc(100% - 1.5rem); }
   .public-nav nav { gap: .15rem .8rem; }
   .public-nav nav a { display: flex; align-items: center; min-height: 36px; }
-  .public-nav .brand strong { font-size: 1.05rem; }
-  .public-nav .brand > span { width: 2rem; height: 2rem; }
+  .public-nav .brand-wordmark { width: 5.5rem; }
   .public-nav .button { padding-inline: .65rem; }
   .hero { padding-block: 3rem; }
   .hero h1 { font-size: clamp(2.55rem, 11vw, 3.5rem); }

@@ -7,10 +7,14 @@ import type { MeasureStatus } from './lib/api'
 
 export const linkToEvent = (event: Event) => '#/evento/' + event.id
 export const go = (path: string) => { location.hash = path }
-export const logoUrl = import.meta.env.BASE_URL + 'icon-192.png'
+export const logoUrl = import.meta.env.BASE_URL + 'logo-yoltlalli.png'
 
-export function Brand() {
-  return <a href="#/" className="brand"><span><img src={logoUrl} alt="" width={40} height={40} /></span><strong>Yoltlalli<small>HIDALGO</small></strong></a>
+export function Brand({ compact = false }: { compact?: boolean }) {
+  return <a href="#/" className="brand" aria-label="Yoltlalli Hidalgo, inicio">
+    {compact
+      ? <><span className="brand-icon"><img src={import.meta.env.BASE_URL + 'icon-192.png'} alt="" width={40} height={40} /></span><strong>Yoltlalli<small>HIDALGO</small></strong></>
+      : <img className="brand-wordmark" src={logoUrl} alt="" width={440} height={223} />}
+  </a>
 }
 
 export function Category({ name }: { name: string }) {
