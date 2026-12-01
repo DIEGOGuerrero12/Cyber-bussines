@@ -212,7 +212,7 @@ function App() {
   const notify = useCallback((text: string, kind: 'ok' | 'error' = 'ok') => {
     const toastId = Date.now() + Math.random()
     setToasts(previous => [...previous.slice(-2), { id: toastId, text, kind }])
-    setTimeout(() => setToasts(previous => previous.filter(item => item.id !== toastId)), kind === 'error' ? 7000 : 3500)
+    setTimeout(() => setToasts(previous => previous.filter(item => item.id !== toastId)), 4_000)
   }, [])
   const dismiss = (toastId: number) => setToasts(previous => previous.filter(item => item.id !== toastId))
   const problem = (error: unknown) => notify(error instanceof Error ? error.message : 'Ocurrió un error inesperado.', 'error')
@@ -381,8 +381,8 @@ function App() {
           try { for (const task of plan.tasks.filter(item => item.selected)) await api.addTask({ projectId: input.projectId, eventId: savedId, title: task.title, kind: task.kind, dueOn: dueDate(input.date, task.offsetDays), responsible: input.organization ?? '' }, me!.id) }
           catch (error) { problem(error) }
         }
-        await refresh()
         notify(input.status === 'Borrador' ? 'Borrador guardado.' : eventId ? 'Cambios guardados.' : 'Jornada publicada.')
+        await refresh()
         go(input.status === 'Borrador' ? '/mis-eventos/borradores' : '/evento/' + savedId)
       }} />
       break

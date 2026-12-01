@@ -80,7 +80,9 @@ export function CreateProject({ me, notify, onCreated }: { me: Profile; notify: 
     setBusy(true); setError('')
     try {
       const id = await api.saveProject({ title: draft.title.trim(), category: draft.category, town: draft.town, siteLabel: draft.siteLabel, description: draft.description, goal: draft.goal, lat: point.lat, lng: point.lng, goalPlants: draft.goalPlants ? Math.floor(Number(draft.goalPlants)) : null, goalArea: draft.goalArea ? Number(draft.goalArea) : null }, me.id)
-      await onCreated(id); notify('Proyecto creado.'); go('/proyecto/' + id)
+      notify('Proyecto creado.')
+      await onCreated(id)
+      go('/proyecto/' + id)
     } catch (problem) { setError(failure(problem)); setBusy(false) }
   }
   return <div className="wizard"><a href="#/proyectos" className="icon-line mb-4"><ArrowLeft size={16} />Volver a proyectos</a><div className="section-heading"><div><span className="eyebrow">Nuevo proyecto</span><h1>Crear proyecto</h1><p>El proyecto es el lugar y el objetivo que se mantienen en el tiempo. Después agregarás sus jornadas.</p></div></div>

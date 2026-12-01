@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { ReactNode } from 'react'
-import { ArrowRight, Leaf, MapPin, Users } from 'lucide-react'
+import { AlertCircle, ArrowRight, CheckCircle2, Leaf, MapPin, Users, X } from 'lucide-react'
 import { categories, dateParts, photo, schedule, spotsLeft } from './data'
 import type { Event } from './data'
 import type { MeasureStatus } from './lib/api'
@@ -67,9 +67,14 @@ export function Metrics({ items }: { items: { label: string; value: ReactNode; i
 export type Toast = { id: number; text: string; kind: 'ok' | 'error' }
 
 export function Toasts({ items, dismiss }: { items: Toast[]; dismiss: (id: number) => void }) {
-  return <div className="toasts" aria-live="polite">{items.map(item =>
-    <div key={item.id} className={'toast ' + item.kind} role={item.kind === 'error' ? 'alert' : 'status'}><span>{item.text}</span><button aria-label="Cerrar aviso" onClick={() => dismiss(item.id)}>×</button></div>
-  )}</div>
+  return <div className="toasts">{items.map(item => {
+    const Icon = item.kind === 'error' ? AlertCircle : CheckCircle2
+    return <div key={item.id} className={'toast ' + item.kind}>
+      <Icon size={19} aria-hidden="true" />
+      <span role={item.kind === 'error' ? 'alert' : 'status'}>{item.text}</span>
+      <button type="button" aria-label="Cerrar aviso" onClick={() => dismiss(item.id)}><X size={17} aria-hidden="true" /></button>
+    </div>
+  })}</div>
 }
 
 export function Loading({ text = 'Cargando…' }: { text?: string }) {

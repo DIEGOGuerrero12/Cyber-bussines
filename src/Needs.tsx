@@ -108,7 +108,9 @@ export function ReportNeed({ me, needs, start, notify, onCreated }: { me: Profil
     try {
       const photoUrl = file ? await api.uploadImage(file, me.id) : ''
       const folio = await needsApi.createNeed({ kind: f.kind, topic: f.topic, urgency: f.urgency, neededBy: f.neededBy, contact: f.contact.trim(), title: f.title.trim(), description: f.description.trim(), town: f.town, location: f.location.trim(), lat: point.lat, lng: point.lng, photoUrl, photoCaption: f.caption.trim(), items: chosen.map(kind => ({ kind, qty: items[kind].qty === '' ? null : Number(items[kind].qty), label: items[kind].label.trim() })) }, me.id)
-      await onCreated(); notify('Reporte enviado. Guarda tu folio: ' + folio); go('/necesidad/' + folio)
+      notify('Reporte enviado. Folio: ' + folio)
+      await onCreated()
+      go('/necesidad/' + folio)
     } catch (problem) { setError(failure(problem)); setBusy(false) }
   }
   return <div className="wizard"><a href="#/necesidades" className="icon-line mb-4"><ArrowLeft size={16} />Volver a necesidades</a>
