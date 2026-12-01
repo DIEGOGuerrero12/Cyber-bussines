@@ -14,10 +14,10 @@ Las organizaciones pagarían por **comprobar su impacto** (reportes con folio ve
 | Perfil | Plan | Precio (MXN) | Para quién |
 |---|---|---|---|
 | Ciudadano | **Comunidad** | Gratis | Personas que quieren participar |
-| Empresa | **Empresa Inicial** | $2,500 al mes | Empresas que empiezan con su RSE |
+| Empresa | **Empresa Inicial** | $2,000 al mes | Empresas que empiezan con su RSE |
 | Empresa | **Empresa Impacto** | $4,500 al mes | Empresas con metas de RSE y reportes |
-| Institución | **Institución Aliada** | $1,500 al mes | Escuelas, universidades y ONG |
-| Institución | **Institución Plus** | $9,500 al mes | Gobierno e instituciones grandes |
+| Institución | **Institución Aliada** | $2,600 al mes | Escuelas, universidades y ONG |
+| Institución | **Institución Plus** | $8,000 al mes | Gobierno e instituciones grandes |
 
 Ajustes comerciales (propuesta): pago anual = 10 meses por 12; piloto de 3 meses gratis para las
 primeras 10 organizaciones, a cambio de un caso de éxito.
