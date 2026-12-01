@@ -464,6 +464,47 @@
   .compact-field { min-height: 3.25rem; resize: none; }
   .fields label > small { font-weight: 400; }
 
+  /* ── Reportes, constancias, QR y perfil público ── */
+  .qr { border-radius: .5rem; background: #fff; max-width: none; }
+  .qr.placeholder { display: inline-block; background: #E4E9E2; }
+  .report-sheet { @apply grid gap-4 p-6; }
+  .report-head { @apply flex flex-wrap items-start justify-between gap-4; }
+  .report-qr { @apply grid justify-items-center gap-1 text-xs; color: #4C646C; }
+  .ba-grid { @apply mt-2 grid gap-3 sm:grid-cols-2; }
+  .ba-grid img, .evidence-grid img { @apply w-full rounded-xl object-cover; max-height: 14rem; }
+  .ba-grid figcaption, .evidence-grid figcaption { @apply mt-1 text-xs; color: #4C646C; }
+  .evidence-grid { @apply grid gap-3 sm:grid-cols-2 lg:grid-cols-3; }
+  .report-foot { @apply mt-2 border-t pt-3 text-xs; border-color: #D1D4D3; color: #4C646C; overflow-wrap: anywhere; }
+  .cert-grid { @apply grid gap-4 md:grid-cols-2; }
+  .cert-card { @apply grid content-between gap-3 rounded-2xl bg-white p-5; border: 2px solid #304F28; break-inside: avoid; }
+  .cert-foot { @apply flex flex-wrap items-end justify-between gap-3; }
+  .cert-foot small, .cert-foot strong { @apply block; }
+  .checkin-card { @apply mx-auto grid max-w-lg justify-items-center gap-3 p-8 text-center; }
+  .checkin-box { @apply flex flex-wrap items-center gap-4; }
+  .org-head { @apply flex flex-wrap items-center gap-4; }
+  .org-logo { @apply size-20 rounded-xl border bg-white object-contain p-1; border-color: #D1D4D3; }
+  .org-logo-fallback { @apply size-20 rounded-xl text-2xl; }
+  .org-settings { @apply grid gap-3 border-t pt-4; border-color: #D1D4D3; }
+  .zone-box { @apply rounded-xl border p-3; border-color: #D1D4D3; }
+  .zone-list { @apply mt-2 grid max-h-56 gap-1 overflow-y-auto sm:grid-cols-2; }
+  .plans-grid { @apply grid gap-5 sm:grid-cols-2 xl:grid-cols-3; }
+  .plan-card { @apply grid content-start gap-3 p-5; }
+  .plan-card.featured { border-color: #5D8237; box-shadow: 0 0 0 2px #5D8237; }
+  .plan-price strong { @apply text-3xl; }
+  .plan-features { @apply grid gap-2 text-sm; }
+  .plan-features li { @apply flex items-start gap-2; }
+  .plan-features svg { @apply mt-0.5 shrink-0; color: #5D8237; }
+  .faq dt { @apply mt-3 font-semibold; }
+  .faq dd { color: #4C646C; }
+  .hours-chip { @apply mb-4 inline-flex items-center gap-2 rounded-full px-3 py-1 text-sm; background: #E0EBD3; color: #304F28; }
+  .group-chips { @apply mb-3 flex flex-wrap gap-2; }
+  .filter-total { @apply ml-auto text-sm; }
+  .org-line { @apply mt-2 flex items-center gap-2 text-sm font-semibold; color: #304F28; }
+  .org-line img { @apply size-6 rounded object-contain; }
+  .pin-feat { width: 40px; height: 40px; border-color: #E7C34A; box-shadow: 0 0 0 3px #E7C34A99, 0 2px 8px #0005; position: relative; }
+  .pin-feat:has(img)::after { display: none; }
+  .pin-feat img { position: absolute; inset: 5px; width: 24px; height: 24px; border-radius: 50%; object-fit: cover; transform: rotate(45deg); background: #fff; }
+
 }
 
 @media (max-width: 760px) {
@@ -531,4 +572,17 @@
   .desktop-bell { display: none; }
   .app-shell { padding-bottom: env(safe-area-inset-bottom, 0px); }
   .app-shell + .toasts { bottom: max(1rem, env(safe-area-inset-bottom, 0px)); }
+}
+
+
+/* ── Impresión: reportes, constancias y QR de asistencia salen limpios (guardar como PDF) ── */
+@media print {
+  .sidebar, .app-header, .mobile-tabs, .no-print, .toasts, .sidebar-toggle, .scrim { display: none !important; }
+  .app-main { margin-left: 0 !important; padding: 0 !important; }
+  .app-content { max-width: none !important; padding: 0 !important; }
+  body, .app-shell { background: #fff !important; }
+  .card, .cert-card { box-shadow: none !important; }
+  .report-sheet { border: 0 !important; padding: 0 !important; }
+  .report-sheet h2, .cert-card, .ba-grid figure, .evidence-grid figure { break-inside: avoid; }
+  body.print-checkin .detail-hero, body.print-checkin .detail-nav, body.print-checkin aside, body.print-checkin .detail-layout section:not(.checkin-print) { display: none !important; }
 }

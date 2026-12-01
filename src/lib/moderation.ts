@@ -22,7 +22,7 @@ export async function removeAttendee(eventId: string, userId: string) {
 
 export type EventComment = { id: string; eventId: string; authorId: string; authorName: string; body: string; photoUrl: string; photoCaption: string; hidden: boolean; hiddenReason: string; createdAt: string }
 export async function loadEventComments(eventId: string): Promise<EventComment[]> {
-  const { data, error } = await supabase.from('event_comments').select('id, event_id, author_id, body, photo_url, photo_caption, hidden, hidden_reason, created_at, profiles(full_name)').eq('event_id', eventId).order('created_at', { ascending: false })
+  const { data, error } = await supabase.from('event_comments').select('id, event_id, author_id, body, photo_url, photo_caption, hidden, hidden_reason, created_at, profiles!event_comments_author_id_fkey(full_name)').eq('event_id', eventId).order('created_at', { ascending: false })
   fail(error)
   return (data ?? []).map((row: any) => ({ id: row.id, eventId: row.event_id, authorId: row.author_id, authorName: row.profiles?.full_name ?? 'Participante', body: row.body, photoUrl: row.photo_url ?? '', photoCaption: row.photo_caption ?? '', hidden: row.hidden, hiddenReason: row.hidden_reason ?? '', createdAt: row.created_at }))
 }
