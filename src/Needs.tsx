@@ -19,6 +19,8 @@ import type { Flags } from './ia/Widgets'
 import { similarNeeds } from './ia/guards'
 import type { ReportSuggestion } from './ia/guards'
 
+import { isUnreadableText, readableTextHint } from './lib/textQuality'
+
 type Notify = (text: string, kind?: 'ok' | 'error') => void
 const failure = (problem: unknown) => problem instanceof Error ? problem.message : 'Ocurrió un error inesperado.'
 export type NeedsState = 'loading' | 'error' | 'ok'
@@ -98,6 +100,7 @@ export function ReportNeed({ me, needs, start, notify, onCreated }: { me: Profil
     const chosen = supportKinds.filter(kind => items[kind].on)
     if (f.title.trim().length < 5) { setError('Escribe un título de al menos 5 caracteres.'); return }
     if (f.description.trim().length < 10) { setError('Cuéntanos qué está pasando (al menos 10 caracteres).'); return }
+    if ([f.title, f.description].some(isUnreadableText)) { setError(readableTextHint); return }
     if (!f.town) { setError('Selecciona el municipio.'); return }
     if (!point) { setError('Marca un punto aproximado en el mapa, dentro de Hidalgo.'); return }
     if (!chosen.length) { setError('Elige qué apoyo crees que hace falta (o «Necesito orientación»).'); return }
@@ -118,7 +121,7 @@ export function ReportNeed({ me, needs, start, notify, onCreated }: { me: Profil
     <form className="card wizard-form" onSubmit={submit}>
       <h2>1. ¿Dónde ocurre?</h2>
       <div className="fields"><label>Municipio<select value={f.town} onChange={e => set('town', e.target.value)} required><option value="">Selecciona…</option>{municipalities.map(item => <option key={item}>{item}</option>)}</select></label>
-        <label>Calle, colonia o referencia<input value={f.location} onChange={e => set('location', e.target.value)} maxLength={160} placeholder="Ej. Av. Juárez, col. Centro" autoComplete="off" /></label>
+        <label>Calle, colonia o referencia<textarea rows={2} className="compact-field" value={f.location} onChange={e => set('location', e.target.value.replace(/\n/g, ' '))} maxLength={160} placeholder="Ej. Av. Juárez, col. Centro" autoComplete="off" /></label>
         <PlacePicker town={f.town} query={f.location} point={point} onChange={(next, place) => { setPoint(next); setError(''); if (place?.town && !f.town) set('town', place.town) }} onError={setError} title="" help="" label="Selector de ubicación del reporte" /></div>
       {nearby.length > 0 && <div className="notice"><strong>Ya hay reportes cerca de ese punto.</strong> Si es el mismo problema, súmate en lugar de crear otro:
         <ul className="plain mt-2">{nearby.map(need => <li key={need.id} className="flex flex-wrap items-center justify-between gap-2"><span><a className="link" href={'#/necesidad/' + need.folio}>{need.title}</a> · {need.supports} {need.supports === 1 ? 'persona lo observó' : 'personas lo observaron'}</span><button type="button" className="button outline" disabled={mine.has(need.id) || need.supportedByMe} onClick={() => void alsoSeen(need)}>{mine.has(need.id) || need.supportedByMe ? 'Ya lo sumaste' : 'También lo observé'}</button></li>)}</ul></div>}
@@ -275,6 +278,7 @@ function OfferForm({ need, me, notify, onDone, cta }: { need: Need; me: Profile;
   async function submit(event: FormEvent) {
     event.preventDefault()
     if (f.description.trim().length < 3) { setError('Describe qué ofreces.'); return }
+    if (isUnreadableText(f.description)) { setError(readableTextHint); return }
     if (f.quantity !== '' && (!Number.isInteger(Number(f.quantity)) || Number(f.quantity) < 1)) { setError('La cantidad debe ser un entero mayor a 0.'); return }
     if (f.dueOn && f.dueOn < today()) { setError('La fecha no puede estar en el pasado.'); return }
     setBusy(true); setError('')
@@ -286,16 +290,18 @@ function OfferForm({ need, me, notify, onDone, cta }: { need: Need; me: Profile;
     <div className="fields"><label className="wide">¿Cómo puedes ayudar?<select value={f.mode} onChange={e => setF({ ...f, mode: e.target.value as 'coordinar' | 'aportar' })}><option value="aportar">Puedo aportar una parte</option><option value="coordinar">Puedo coordinar la atención</option></select></label>
       <label>Tipo de apoyo<select value={f.kind} onChange={e => setF({ ...f, kind: e.target.value as SupportKind })}>{supportKinds.map(kind => <option key={kind} value={kind}>{kindLabel[kind]}</option>)}</select></label>
       <label>Cantidad<input type="number" min="1" value={f.quantity} onChange={e => setF({ ...f, quantity: e.target.value })} placeholder="Ej. 20" /></label>
-      <label className="wide">¿Qué ofreces?<input value={f.description} onChange={e => setF({ ...f, description: e.target.value })} maxLength={500} placeholder="Ej. Camioneta el sábado" /></label>
+      <label className="wide">¿Qué ofreces?<textarea rows={2} className="compact-field" value={f.description} onChange={e => setF({ ...f, description: e.target.value })} maxLength={500} placeholder="Ej. Camioneta el sábado" /></label>
       <label>Para la fecha<input type="date" min={today()} value={f.dueOn} onChange={e => setF({ ...f, dueOn: e.target.value })} /></label></div>
     {error && <p className="notice error" role="alert">{error}</p>}<div className="flex gap-2"><button className="button primary" disabled={busy}>{busy ? 'Enviando…' : 'Enviar propuesta'}</button><button type="button" className="button outline" onClick={() => setOpen(false)}>Cancelar</button></div></form>
 }
 
 function ReviewForm({ need, run }: { need: Need; run: (action: () => Promise<unknown>, ok?: string) => Promise<void> }) {
   const [note, setNote] = useState('')
-  return <div className="grid gap-2 mt-3"><input aria-label="Motivo" value={note} onChange={e => setNote(e.target.value)} placeholder="Motivo (obligatorio si no se publica)" />
+  const [reasonError, setReasonError] = useState(false)
+  return <div className="grid gap-2 mt-3"><textarea rows={2} className="compact-field" aria-label="Motivo" aria-invalid={reasonError} aria-describedby={reasonError ? 'review-reason-error' : undefined} value={note} onChange={e => { setNote(e.target.value); setReasonError(false) }} placeholder="Motivo (obligatorio si no se publica)" />
+    {reasonError && <p className="notice error" id="review-reason-error" role="alert">Escribe el motivo para no publicarlo.</p>}
     <div className="flex flex-wrap gap-2"><button className="button primary" onClick={() => void run(() => needsApi.reviewNeed(need.id, 'buscando'), 'Reporte publicado.')}><ShieldCheck size={16} />Publicar</button>
-      <button className="button outline danger" onClick={() => { if (!note.trim()) { window.alert('Escribe el motivo para no publicarlo.'); return } void run(() => needsApi.reviewNeed(need.id, 'rechazada', note.trim()), 'Reporte no publicado.') }}>No publicar</button></div></div>
+      <button className="button outline danger" onClick={() => { if (!note.trim()) { setReasonError(true); return } void run(() => needsApi.reviewNeed(need.id, 'rechazada', note.trim()), 'Reporte no publicado.') }}>No publicar</button></div></div>
 }
 
 function ResultForm({ need, me, notify, onDone }: { need: Need; me: Profile; notify: Notify; onDone: () => Promise<void> }) {
@@ -317,8 +323,9 @@ function ResultForm({ need, me, notify, onDone }: { need: Need; me: Profile; not
 
 function CommentForm({ need, me, notify, onDone }: { need: Need; me: Profile; notify: Notify; onDone: () => Promise<void> }) {
   const [text, setText] = useState('')
-  return <form className="composer mt-4" onSubmit={e => { e.preventDefault(); const note = text.trim(); if (!note) return; setText(''); needsApi.addNeedComment(need.id, me.id, note).then(onDone).then(() => notify('Comentario publicado.')).catch(problem => notify(failure(problem), 'error')) }}>
-    <input required maxLength={1000} aria-label="Comentario sobre el reporte" placeholder={need.status === 'resultado' ? '¿El problema persiste? Cuéntanos…' : 'Agrega un comentario…'} value={text} onChange={e => setText(e.target.value)} /><button className="button outline">Comentar</button></form>
+  const [textError, setTextError] = useState('')
+  return <form className="composer mt-4" onSubmit={e => { e.preventDefault(); const note = text.trim(); if (!note) return; if (isUnreadableText(note)) { setTextError(readableTextHint); return }; setText(''); needsApi.addNeedComment(need.id, me.id, note).then(onDone).then(() => notify('Comentario publicado.')).catch(problem => notify(failure(problem), 'error')) }}>
+    <textarea rows={2} className="compact-field" required maxLength={1000} aria-label="Comentario sobre el reporte" aria-invalid={Boolean(textError)} aria-describedby={textError ? 'need-comment-error' : undefined} placeholder={need.status === 'resultado' ? '¿El problema persiste? Cuéntanos…' : 'Agrega un comentario…'} value={text} onChange={e => { setText(e.target.value); setTextError('') }} /><button className="button outline">Comentar</button>{textError && <p id="need-comment-error" className="notice error w-full" role="alert">{textError}</p>}</form>
 }
 
 

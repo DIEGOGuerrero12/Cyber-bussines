@@ -12,8 +12,8 @@ import { volunteerHours } from './lib/reports'
 import type { NeedsState } from './Needs'
 import { blankFilters, Community, CreateEvent, Dashboard, Detail, Explore, Landing, MyEvents } from './Screens'
 import type { Filters, LoadState } from './Screens'
-import { Brand, ErrorState, Loading, Toasts, go, linkToEvent, logoUrl, timeAgo } from './ui'
-import type { Toast } from './ui'
+import { Brand, ErrorState, InlineMessages, Loading, go, linkToEvent, logoUrl, timeAgo } from './ui'
+import type { PageMessage } from './ui'
 import { today } from './data'
 import type { Event } from './data'
 import { configured } from './lib/supabase'
@@ -50,7 +50,8 @@ function Redirect({ to }: { to: string }) {
 function Shell({ page, me, noticeCount, onExit, children }: { page: string; me: api.Profile | null; noticeCount: number; onExit: () => void; children: ReactNode }) {
   const [menuPinned, setMenuPinned] = useState(false)
   const [suppressMenuHover, setSuppressMenuHover] = useState(false)
-  const mobileMenu = useRef<HTMLDialogElement>(null)
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
+  const mobileMenuButton = useRef<HTMLButtonElement>(null)
   const canCreate = api.isOrg(me)
   const create = me ? '#/crear' : '#/acceso/crear'
   const title = titles[page] ?? navItems.find(([id]) => id === page)?.[1] ?? 'Yoltlalli'
@@ -62,7 +63,7 @@ function Shell({ page, me, noticeCount, onExit, children }: { page: string; me: 
     if (['resumen', 'mis-eventos', 'seguimiento'].includes(id)) return Boolean(me) && !api.isAdmin(me)
     return true
   })
-  const closeMobileMenu = () => mobileMenu.current?.close()
+  const closeMobileMenu = () => setMobileMenuOpen(false)
   const sectionLinks = visible.map(([id, label, Icon]) => <a key={id} href={id === 'crear' ? create : '#/' + id}
     title={label} aria-current={id === page ? 'page' : undefined} onClick={closeMobileMenu}>
     <Icon size={18} aria-hidden="true" /><span className="sidebar-label">{label}</span>
@@ -90,8 +91,8 @@ function Shell({ page, me, noticeCount, onExit, children }: { page: string; me: 
     </aside>
     <div className="app-main"><header className="app-header">
       <div className="flex min-w-0 items-center gap-2">
-        <button type="button" className="button outline mobile-menu-toggle" aria-label={noticeCount ? `Abrir menú (${noticeCount} avisos)` : 'Abrir menú'}
-          aria-haspopup="dialog" aria-controls="mobile-menu" onClick={() => mobileMenu.current?.showModal()}>
+        <button type="button" className="button outline mobile-menu-toggle" ref={mobileMenuButton} aria-label={mobileMenuOpen ? 'Cerrar menú de navegación' : noticeCount ? `Abrir menú (${noticeCount} avisos)` : 'Abrir menú'}
+          aria-expanded={mobileMenuOpen} aria-controls="mobile-menu" onClick={() => setMobileMenuOpen(!mobileMenuOpen)}>
           <Menu size={20} aria-hidden="true" />
           {noticeCount > 0 && <i className="bell-dot" aria-hidden="true" />}
         </button>
@@ -101,11 +102,11 @@ function Shell({ page, me, noticeCount, onExit, children }: { page: string; me: 
         {me && <a className="button outline bell desktop-bell" href="#/avisos" aria-label={'Avisos' + (noticeCount ? ` (${noticeCount})` : '')} aria-current={page === 'avisos' ? 'page' : undefined}><Bell size={18} />{noticeCount > 0 && <i className="bell-dot" />}</a>}
         {(canCreate || !me) && <a className="button primary header-create" href={create}><Plus size={17} />Crear jornada</a>}
       </div>
-    </header><main className="app-content">{children}</main></div>
-    <dialog ref={mobileMenu} id="mobile-menu" className="mobile-menu" aria-labelledby="mobile-menu-title">
+    </header>
+    <section id="mobile-menu" hidden={!mobileMenuOpen} className="mobile-menu" aria-labelledby="mobile-menu-title">
       <div className="flex items-center justify-between gap-3">
         <strong id="mobile-menu-title" className="icon-line"><img className="brand-wordmark" src={logoUrl} alt="" width={440} height={223} />Menú</strong>
-        <button type="button" className="sidebar-toggle" aria-label="Cerrar menú" onClick={closeMobileMenu}>
+        <button type="button" className="sidebar-toggle" aria-label="Cerrar menú" onClick={() => { closeMobileMenu(); mobileMenuButton.current?.focus() }}>
           <X size={20} aria-hidden="true" />
         </button>
       </div>
@@ -122,7 +123,8 @@ function Shell({ page, me, noticeCount, onExit, children }: { page: string; me: 
           <LogOut size={18} aria-hidden="true" />Cerrar sesión
         </button>}
       </nav>
-    </dialog>
+    </section>
+    <main className="app-content">{children}</main></div>
   </div>
 }
 
@@ -206,16 +208,16 @@ function App() {
   const [certificates, setCertificates] = useState<CertificateRow[]>([])
   const [adminPending, setAdminPending] = useState(0)
   const [filters, setFilters] = useState<Filters>(blankFilters)
-  const [toasts, setToasts] = useState<Toast[]>([])
+  const [messages, setMessages] = useState<PageMessage[]>([])
   const [, page, id, subpage] = path.split('/')
   const canCreate = api.isOrg(me)
 
   const notify = useCallback((text: string, kind: 'ok' | 'error' = 'ok') => {
-    const toastId = Date.now() + Math.random()
-    setToasts(previous => [...previous.slice(-2), { id: toastId, text, kind }])
-    setTimeout(() => setToasts(previous => previous.filter(item => item.id !== toastId)), 4_000)
+    const messageId = Date.now() + Math.random()
+    setMessages(previous => [...previous.slice(-2), { id: messageId, text, kind }])
+    setTimeout(() => setMessages(previous => previous.filter(item => item.id !== messageId)), 4_000)
   }, [])
-  const dismiss = (toastId: number) => setToasts(previous => previous.filter(item => item.id !== toastId))
+  const dismiss = (messageId: number) => setMessages(previous => previous.filter(item => item.id !== messageId))
   const problem = (error: unknown) => notify(error instanceof Error ? error.message : 'Ocurrió un error inesperado.', 'error')
 
   const refresh = useCallback(async () => {
@@ -301,11 +303,12 @@ function App() {
   }, [published, lists.enrolled])
 
   const needsToReview = (t => t.pending.length + t.coordination.length + t.results.length)(reviewTasks(needs, me))
-  const withToasts = (view: ReactNode) => <>{view}<Toasts items={toasts} dismiss={dismiss} /></>
+  const inlineMessages = <InlineMessages items={messages} dismiss={dismiss} />
+  const withMessages = (view: ReactNode) => <>{messages.length > 0 && <div className="wrap public-messages">{inlineMessages}</div>}{view}</>
 
-  if (auth.recovery) return withToasts(<AuthScreen mode="reset" next="" creating={false} />)
-  if (page === 'planes') return withToasts(<PlansPage signedIn={Boolean(me)} />)
-  if (!page || page === 'inicio') return withToasts(<Landing events={upcoming} needs={needs} stats={stats} state={load === 'ok' ? needsState : load} retry={retry} signedIn={Boolean(me)} canCreate={canCreate} />)
+  if (auth.recovery) return withMessages(<AuthScreen mode="reset" next="" creating={false} />)
+  if (page === 'planes') return withMessages(<PlansPage signedIn={Boolean(me)} />)
+  if (!page || page === 'inicio') return withMessages(<Landing events={upcoming} needs={needs} stats={stats} state={load === 'ok' ? needsState : load} retry={retry} signedIn={Boolean(me)} canCreate={canCreate} />)
 
   if (authPages.includes(page)) {
     if (me) {
@@ -315,7 +318,7 @@ function App() {
       return <Redirect to={destination ? '/evento/' + destination.id : id === 'crear' && canCreate ? '/crear' : '/resumen'} />
     }
     if (auth.loading) return <Loading />
-    return withToasts(<AuthScreen key={path} mode={page === 'registro' ? 'signup' : page === 'recuperar' ? 'forgot' : 'login'} next={id ?? ''} creating={id === 'crear'} />)
+    return withMessages(<AuthScreen key={path} mode={page === 'registro' ? 'signup' : page === 'recuperar' ? 'forgot' : 'login'} next={id ?? ''} creating={id === 'crear'} />)
   }
 
   if (protectedPages.includes(page) || (page === 'proyecto' && id === 'nuevo')) {
@@ -333,7 +336,6 @@ function App() {
   async function changeEnrollment(event: Event, join: boolean, extra?: Parameters<typeof api.setEnrollment>[3]) {
     if (!me) { go('/acceso/' + event.id); return }
     if (pendingEnrollments.current.has(event.id)) return
-    if (!join && !window.confirm(`¿Cancelar tu inscripción a «${event.title}»? Tu lugar quedará libre.`)) return
     pendingEnrollments.current.add(event.id)
     try {
       await api.setEnrollment(event.id, me.id, join, extra)
@@ -390,7 +392,6 @@ function App() {
     }
     case 'mis-eventos':
     case 'seguimiento': view = <MyEvents key={path} events={mine} enrolled={enrolledEvents} favorites={favorites} tracking={page === 'seguimiento'} canCreate={canCreate} initialTab={id === 'borradores' && canCreate ? 'Borrador' : 'Activo'} onCancel={item => changeEnrollment(item, false)} onDelete={async item => {
-      if (!window.confirm(`¿Eliminar el borrador «${item.title}»? No se puede deshacer.`)) return
       try { await api.deleteEvent(item.id); await refresh(); notify('Borrador eliminado.') } catch (error) { problem(error) }
     }} />; break
     case 'comunidad': view = <Community key={path} targetPost={id} targetComment={subpage} posts={communityFeed?.path === path ? communityFeed.posts : null} me={me} stats={stats} projects={projects} reload={refreshPosts} notify={notify} />; break
@@ -420,8 +421,9 @@ function App() {
 
   return <><Shell page={page} me={me} noticeCount={reminders.length + (activity?.filter(item => item.created_at > seenActivity).length ?? 0)} onExit={signOut}>
     {!configured && <p className="notice error" role="alert">Falta configurar Supabase: define NEXT_PUBLIC_SUPABASE_URL y NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY en el archivo .env.</p>}
+    {inlineMessages}
     <Suspense fallback={<Loading />}>{view}</Suspense>
-  </Shell><Toasts items={toasts} dismiss={dismiss} /></>
+  </Shell></>
 }
 
 if (import.meta.env.PROD && window.isSecureContext && 'serviceWorker' in navigator) {

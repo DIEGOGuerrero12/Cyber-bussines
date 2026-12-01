@@ -9,8 +9,10 @@ import { municipalities } from './lib/hidalgo'
 import * as api from './lib/api'
 import type { ActionNeeded, MeasureKind, Measurement, Plot, Profile, Project, Task, TaskKind } from './lib/api'
 import { summarize } from './lib/measure'
-import { Category, DemoBadge, EventCard, Loading, StatusBadge, ErrorState, linkToEvent, go } from './ui'
+import { Category, ConfirmAction, DemoBadge, EventCard, Loading, StatusBadge, ErrorState, linkToEvent, go } from './ui'
 import * as extras from './lib/extrasApi'
+
+import { isUnreadableText, readableTextHint } from './lib/textQuality'
 
 type Notify = (text: string, kind?: 'ok' | 'error') => void
 const failure = (problem: unknown) => problem instanceof Error ? problem.message : 'Ocurrió un error inesperado.'
@@ -51,7 +53,7 @@ function MeasurementCard({ m, plotPlanted, canEdit, onDelete, onResubmit }: { m:
     {m.notes && <p className="muted">{m.notes}</p>}
     {m.evidenceUrl && <figure><img src={m.evidenceUrl} alt={m.evidenceCaption || 'Evidencia de la visita'} loading="lazy" /><figcaption>{m.evidenceCaption || 'Evidencia de la visita'}</figcaption></figure>}
     {m.reviewNote && <p className="notice">Nota de revisión: {m.reviewNote}</p>}
-    {canEdit && m.status !== 'verificada' && <div className="flex flex-wrap gap-2">{m.status === 'devuelta' && <button className="button outline" onClick={onResubmit}>Reenviar a revisión</button>}<button className="button outline danger" onClick={onDelete}><Trash2 size={15} />Eliminar</button></div>}
+    {canEdit && m.status !== 'verificada' && <div className="flex flex-wrap gap-2">{m.status === 'devuelta' && <button className="button outline" onClick={onResubmit}>Reenviar a revisión</button>}<ConfirmAction className="button outline danger" message="Se eliminará esta medición." onConfirm={onDelete}><Trash2 size={15} />Eliminar</ConfirmAction></div>}
   </article>
 }
 
@@ -75,6 +77,7 @@ export function CreateProject({ me, notify, onCreated }: { me: Profile; notify: 
   async function submit(event: FormEvent) {
     event.preventDefault()
     if (draft.title.trim().length < 3) { setError('Escribe un nombre de al menos 3 caracteres.'); return }
+    if ([draft.title, draft.description, draft.goal].some(isUnreadableText)) { setError(readableTextHint); return }
     if (!draft.town) { setError('Selecciona el municipio.'); return }
     if (!point) { setError('Marca la ubicación del sitio en el mapa.'); return }
     setBusy(true); setError('')
@@ -130,7 +133,7 @@ export function ProjectPage({ project, events, me, notify, reload }: PageProps) 
       <section className="card panel"><h2>Mapa del proyecto</h2><p className="muted my-2">El círculo es el sitio del proyecto; los pines son los puntos de reunión de sus jornadas.</p><MapView className="map-board location-board" label={'Mapa de ' + project.title} sites={[{ lat: project.lat, lng: project.lng, title: project.title }]} events={meetingPoints} /></section>
       <section className="card panel"><div className="section-heading"><h2>Historial de mediciones</h2></div>
         {data ? <div className="grid gap-3">{data.measurements.map(m => <MeasurementCard key={m.id} m={m} plotPlanted={m.plotId ? plantedByPlot.get(m.plotId) ?? null : null} canEdit={owner}
-          onDelete={async () => { if (!window.confirm('¿Eliminar esta medición?')) return; try { await api.deleteMeasurement(m.id); await refreshAll() } catch (problem) { notify(failure(problem), 'error') } }}
+          onDelete={async () => { try { await api.deleteMeasurement(m.id); await refreshAll() } catch (problem) { notify(failure(problem), 'error') } }}
           onResubmit={async () => { try { await api.resubmitMeasurement(m.id); await refreshAll(); notify('Enviada de nuevo a revisión.') } catch (problem) { notify(failure(problem), 'error') } }} />)}
           {!data.measurements.length && <p className="muted">Todavía no hay mediciones registradas.</p>}</div> : <Loading />}
         {owner && data && me && <MeasurementForm project={project} plots={data.plots} events={jornadas} me={me} notify={notify} onSaved={refreshAll} />}</section>

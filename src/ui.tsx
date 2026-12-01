@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useId, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { AlertCircle, ArrowRight, CheckCircle2, Leaf, MapPin, Users, X } from 'lucide-react'
 import { categories, dateParts, photo, schedule, spotsLeft } from './data'
@@ -64,17 +64,50 @@ export function Metrics({ items }: { items: { label: string; value: ReactNode; i
   })}</div>
 }
 
-export type Toast = { id: number; text: string; kind: 'ok' | 'error' }
+export type PageMessage = { id: number; text: string; kind: 'ok' | 'error' }
 
-export function Toasts({ items, dismiss }: { items: Toast[]; dismiss: (id: number) => void }) {
-  return <div className="toasts">{items.map(item => {
+export function InlineMessages({ items, dismiss }: { items: PageMessage[]; dismiss: (id: number) => void }) {
+  if (!items.length) return null
+  return <div className="inline-messages">{items.map(item => {
     const Icon = item.kind === 'error' ? AlertCircle : CheckCircle2
-    return <div key={item.id} className={'toast ' + item.kind}>
+    return <div key={item.id} className={'inline-message ' + item.kind}>
       <Icon size={19} aria-hidden="true" />
       <span role={item.kind === 'error' ? 'alert' : 'status'}>{item.text}</span>
-      <button type="button" aria-label="Cerrar aviso" onClick={() => dismiss(item.id)}><X size={17} aria-hidden="true" /></button>
+      <button type="button" aria-label="Cerrar mensaje" onClick={() => dismiss(item.id)}><X size={17} aria-hidden="true" /></button>
     </div>
   })}</div>
+}
+
+export function ConfirmAction({ children, message, onConfirm, className = 'button outline', label }: {
+  children: ReactNode; message: string; onConfirm: () => void | Promise<void>; className?: string; label?: string
+}) {
+  const [open, setOpen] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const id = useId()
+  const trigger = useRef<HTMLButtonElement>(null)
+
+  function close() {
+    setOpen(false)
+    trigger.current?.focus()
+  }
+
+  async function confirm() {
+    setBusy(true)
+    try { await onConfirm() }
+    finally { setBusy(false); close() }
+  }
+
+  return <div className="inline-confirm">
+    <button type="button" className={className} ref={trigger} aria-label={label} aria-expanded={open} aria-controls={open ? id : undefined}
+      disabled={busy} onClick={() => setOpen(!open)}>{children}</button>
+    {open && <div className="inline-confirm-body" id={id}>
+      <p>{message}</p>
+      <div className="flex flex-wrap gap-2">
+        <button type="button" className="button primary" disabled={busy} onClick={() => void confirm()}>{busy ? 'Procesando…' : 'Confirmar'}</button>
+        <button type="button" className="button outline" disabled={busy} onClick={close}>Volver</button>
+      </div>
+    </div>}
+  </div>
 }
 
 export function Loading({ text = 'Cargando…' }: { text?: string }) {

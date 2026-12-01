@@ -1,4 +1,5 @@
 import { InstallApp } from './InstallApp'
+import { isUnreadableText, readableTextHint } from './lib/textQuality'
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
 import type { FormEvent } from 'react'
 import { AlertTriangle, ArrowLeft, ArrowRight, Award, BarChart3, CalendarDays, Check, Eye, Heart, Leaf, Lock, Map as MapIcon, MapPin, Megaphone, MessageSquare, Navigation, Plus, Search, ShieldCheck, Sprout, Trash2, Trophy, Users } from 'lucide-react'
@@ -18,7 +19,7 @@ import { inHidalgo, municipalities, streetViewUrl } from './lib/hidalgo'
 import { useAuth } from './auth'
 import * as api from './lib/api'
 import type { AttendeeRow, CertificateRow, EventInput, LogEntry, Measurement, Post, PostKind, Profile, Project, Stats, Task } from './lib/api'
-import { Brand, Category, DemoBadge, download, ErrorState, EventCard, Loading, Metrics, ModerationBar, StatusBadge, go, linkToEvent, timeAgo } from './ui'
+import { Brand, Category, ConfirmAction, DemoBadge, download, ErrorState, EventCard, Loading, Metrics, ModerationBar, StatusBadge, go, linkToEvent, timeAgo } from './ui'
 import * as mod from './lib/moderation'
 import * as extras from './lib/extrasApi'
 import { AiReviewButton, FlagBadge, HelpAssistant } from './ia/Widgets'
@@ -205,6 +206,7 @@ export function CreateEvent({ existing, organization, projects, preProject, onSa
 
   function validate(status: Event['status'], draftOnly = false) {
     if (draft.title.trim().length < 3) return 'Escribe un nombre de al menos 3 caracteres.'
+    if ([draft.title, draft.description, draft.goal, draft.instructions].some(isUnreadableText)) return readableTextHint
     if (draftOnly && status === 'Borrador') return ''
     if (!project) return 'Elige el proyecto al que pertenece la jornada.'
     if (!draft.town) return 'Selecciona el municipio.'
@@ -227,6 +229,7 @@ export function CreateEvent({ existing, organization, projects, preProject, onSa
     event.preventDefault()
     setError('')
     if (step === 0 && !project) { setError('Elige el proyecto de la jornada.'); return }
+    if (step === 0 && [draft.title, draft.description].some(isUnreadableText)) { setError(readableTextHint); return }
     if (step === 1 && (!draft.town || !draft.date || !draft.time || !point)) { setError(validate('Activo')); return }
     if (step === steps.length - 1) void save('Activo')
     else setStep(step + 1)
@@ -240,16 +243,16 @@ export function CreateEvent({ existing, organization, projects, preProject, onSa
     <ol className="steps card steps5">{steps.map((label, index) => <li key={label} aria-current={step === index ? 'step' : undefined}><span>{index < step ? <Check size={14} /> : index + 1}</span>{label}</li>)}</ol>
     <form className="card wizard-form" onSubmit={next}><h2>{steps[step]}</h2>
       {step === 0 && <div className="fields"><label className="wide">Proyecto<select value={draft.projectId} onChange={e => set('projectId', e.target.value)} required><option value="">Selecciona…</option>{projects.map(p => <option key={p.id} value={p.id}>{p.title}</option>)}</select>{project && <small className="muted">{project.title}</small>}</label>
-        <label className="wide">Nombre de la jornada<input value={draft.title} onChange={e => set('title', e.target.value)} required minLength={3} maxLength={140} placeholder="Ej. Plantación inicial · La Lagunilla" /></label>
+        <label className="wide">Nombre de la jornada<textarea rows={2} className="compact-field" value={draft.title} onChange={e => set('title', e.target.value.replace(/\n/g, ' '))} required minLength={3} maxLength={140} placeholder="Ej. Plantación inicial · La Lagunilla" /></label>
         <label>Actividad<select value={draft.activity} onChange={e => set('activity', e.target.value)}>{activities.map(item => <option key={item}>{item}</option>)}</select></label>
         <label>Tipo de apoyo que necesitas<select value={draft.support} onChange={e => set('support', e.target.value)}>{supportTypes.map(item => <option key={item}>{item}</option>)}</select></label>
         <label className="wide">Organización responsable<textarea rows={2} className="compact-field" value={draft.organization} onChange={e => set('organization', e.target.value)} maxLength={160} placeholder="Nombre de la organización" /></label>
         <label className="wide">Descripción<textarea value={draft.description} onChange={e => set('description', e.target.value)} placeholder="Describe el propósito y las actividades de la jornada…" /></label></div>}
-      {step === 1 && <div className="fields"><label>Municipio<select value={draft.town} onChange={e => set('town', e.target.value)} required><option value="">Selecciona…</option>{municipalities.map(item => <option key={item}>{item}</option>)}</select></label><label>Punto de reunión (referencia)<input value={draft.location} onChange={e => set('location', e.target.value)} maxLength={160} placeholder="Ej. Entrada principal del bosque" /></label>
+      {step === 1 && <div className="fields"><label>Municipio<select value={draft.town} onChange={e => set('town', e.target.value)} required><option value="">Selecciona…</option>{municipalities.map(item => <option key={item}>{item}</option>)}</select></label><label>Punto de reunión (referencia)<textarea rows={2} className="compact-field" value={draft.location} onChange={e => set('location', e.target.value.replace(/\n/g, ' '))} maxLength={160} placeholder="Ej. Entrada principal del bosque" /></label>
         <label>Fecha<input type="date" min={existing ? undefined : today()} value={draft.date} onChange={e => set('date', e.target.value)} required /></label><label>Hora de inicio<input type="time" value={draft.time} onChange={e => set('time', e.target.value)} required /></label><label>Hora de término<input type="time" value={draft.endTime} onChange={e => set('endTime', e.target.value)} /></label>
         <PlacePicker point={point} onChange={(next, place) => { setPoint(next); setError(''); if (place?.town) set('town', place.town); if (place && !draft.location) set('location', place.label.split(',').slice(0, 2).join(',').trim()) }} onError={setError} title="Punto de reunión en el mapa" help="Marca donde se junta el grupo (por ejemplo, la entrada o el acceso acordado). El círculo verde es el sitio del proyecto." label="Selector del punto de reunión" sites={project ? [{ lat: project.lat, lng: project.lng, title: project.title }] : undefined} /></div>}
       {step === 2 && <div className="grid gap-3"><EcoAssistant category={project?.category ?? categories[0]} projectArea={project?.goalArea ?? null} eventDate={draft.date} applied={plan} onApply={apply} /><p className="muted">Este paso es opcional: puedes continuar sin usar el asistente.</p></div>}
-      {step === 3 && <div className="fields"><label>Cupo máximo<input type="number" min="1" max="100000" value={draft.capacity} onChange={e => set('capacity', e.target.value)} required /></label><label className="wide">Materiales necesarios<textarea value={draft.materials} onChange={e => set('materials', e.target.value)} placeholder="Guantes, palas, bolsas…" /></label><label className="wide">Indicaciones para quienes se inscriban<textarea value={draft.instructions} onChange={e => set('instructions', e.target.value)} placeholder="Qué llevar, cómo llegar, a quién buscar…" /></label><label className="wide">Objetivo de la jornada<input value={draft.goal} onChange={e => set('goal', e.target.value)} placeholder="Ej. Plantar 65 ejemplares en el lote A" /></label></div>}
+      {step === 3 && <div className="fields"><label>Cupo máximo<input type="number" min="1" max="100000" value={draft.capacity} onChange={e => set('capacity', e.target.value)} required /></label><label className="wide">Materiales necesarios<textarea value={draft.materials} onChange={e => set('materials', e.target.value)} placeholder="Guantes, palas, bolsas…" /></label><label className="wide">Indicaciones para quienes se inscriban<textarea value={draft.instructions} onChange={e => set('instructions', e.target.value)} placeholder="Qué llevar, cómo llegar, a quién buscar…" /></label><label className="wide">Objetivo de la jornada<textarea rows={2} className="compact-field" value={draft.goal} onChange={e => set('goal', e.target.value.replace(/\n/g, ' '))} placeholder="Ej. Plantar 65 ejemplares en el lote A" /></label></div>}
       {step === 4 && <div className="fields"><label className="wide">Foto de portada (opcional)<input type="file" accept="image/jpeg,image/png,image/webp" onChange={e => {
         const file = e.target.files?.[0]
         setError('')
@@ -280,14 +283,7 @@ function directionsUrl(event: Event) {
 }
 
 function UpcomingEnrollment({ event, onCancel }: { event: Event; onCancel: (event: Event) => Promise<void> }) {
-  const [busy, setBusy] = useState(false)
   const located = event.lat != null && event.lng != null && inHidalgo(event.lat, event.lng)
-
-  async function cancel() {
-    setBusy(true)
-    try { await onCancel(event) }
-    finally { setBusy(false) }
-  }
 
   return <section className="card panel confirm-card next-enrollment mb-6" aria-labelledby="next-enrollment-title">
     <div className="flex flex-wrap items-center gap-2"><span className="badge verified"><Check size={13} />Inscripción confirmada</span>{event.isDemo && <DemoBadge />}</div>
@@ -296,7 +292,7 @@ function UpcomingEnrollment({ event, onCancel }: { event: Event; onCancel: (even
     <div className="flex flex-wrap gap-2">
       {located && <a className="button primary" href={directionsUrl(event)} target="_blank" rel="noopener noreferrer"><Navigation size={16} />Cómo llegar</a>}
       <a className="button outline" href={linkToEvent(event)}>Ver jornada</a>
-      <button type="button" className="button outline" disabled={busy} onClick={cancel}>{busy ? 'Cancelando…' : 'Cancelar inscripción'}</button>
+      <ConfirmAction message="Tu lugar quedará disponible para otra persona." onConfirm={() => onCancel(event)}>Cancelar inscripción</ConfirmAction>
     </div>
   </section>
 }
@@ -316,7 +312,7 @@ export function MyEvents({ events, enrolled, favorites, tracking, canCreate, ini
     <div className="flex flex-wrap gap-3 mb-6">{tabs.map(([value, label]) => <button className={'button ' + (tab === value ? 'primary' : 'outline')} key={value} onClick={() => setTab(value)} aria-pressed={tab === value}>{label}</button>)}</div>
     {next && <UpcomingEnrollment key={next.id} event={next} onCancel={onCancel} />}
     <div className="grid gap-4">{list.map(event => <article className="card event-row" key={event.id}><img src={photo(event.image)} alt="" loading="lazy" /><div><h3>{event.title}{event.isDemo && <> <DemoBadge /></>}</h3><small>{event.town} · {event.date ? longDate(event.date) : 'Sin fecha'} · {event.joined} inscritos</small></div>
-      <div className="flex flex-wrap gap-2">{event.status === 'Borrador' ? <><a href={'#/crear/' + event.id} className="button outline">Editar borrador</a><button className="button outline danger" onClick={() => onDelete(event)} aria-label={'Eliminar borrador ' + event.title}><Trash2 size={16} /></button></> : <>{canCreate && event.status === 'Activo' && <a href={'#/crear/' + event.id} className="button outline">Editar</a>}{event.projectId && <a href={'#/proyecto/' + event.projectId} className="button outline">Proyecto</a>}<a href={linkToEvent(event)} className="button outline">Ver jornada</a></>}</div></article>)}
+      <div className="flex flex-wrap gap-2">{event.status === 'Borrador' ? <><a href={'#/crear/' + event.id} className="button outline">Editar borrador</a><ConfirmAction className="button outline danger" label={'Eliminar borrador de ' + event.title} message="Se eliminará este borrador." onConfirm={() => onDelete(event)}><Trash2 size={16} aria-hidden="true" /></ConfirmAction></> : <>{canCreate && event.status === 'Activo' && <a href={'#/crear/' + event.id} className="button outline">Editar</a>}{event.projectId && <a href={'#/proyecto/' + event.projectId} className="button outline">Proyecto</a>}<a href={linkToEvent(event)} className="button outline">Ver jornada</a></>}</div></article>)}
       {!next && !list.length && <p className="card panel">{tab === 'Favoritos' ? 'Aún no guardas jornadas favoritas.' : canCreate ? 'No hay jornadas en esta sección. ' : 'No hay jornadas en esta sección. Inscríbete a una para verla aquí.'}{canCreate && tab !== 'Favoritos' && <a className="link" href="#/crear">Crear una jornada</a>}</p>}</div>
   </>
 }
@@ -363,8 +359,10 @@ export function Detail({ event, events, project, me, enrolled, favorite, impact,
     try { await api.addLog(event.id, me.id, note.trim()); setNote(''); setLogs(await api.loadLogs(event.id)) } catch (problem) { notify(failure(problem), 'error') }
   }
   async function remove(row: AttendeeRow) {
-    if (!window.confirm(`¿Quitar a ${row.name} de la jornada? Se liberará su lugar.`)) return
     try { await mod.removeAttendee(event.id, row.userId); setAttendees(await api.loadAttendees(event.id)); notify('Persona quitada de la jornada.') } catch (problem) { notify(failure(problem), 'error') }
+  }
+  async function confirmAll() {
+    try { const count = await extras.confirmAllRegistered(event.id); setAttendees(await api.loadAttendees(event.id)); notify(count ? `Se confirmaron ${count} asistencias.` : 'No había asistencias registradas por confirmar.') } catch (problem) { notify(failure(problem), 'error') }
   }
   async function mark(row: AttendeeRow, attendance: api.Attendance) {
     try { await api.setAttendance(event.id, row.userId, attendance); setAttendees(await api.loadAttendees(event.id)); if (attendance === 'confirmada') notify('Asistencia confirmada. Se emitió la constancia.') } catch (problem) { notify(failure(problem), 'error') }
@@ -377,7 +375,7 @@ export function Detail({ event, events, project, me, enrolled, favorite, impact,
       {enrolled && <section className="card panel confirm-card" aria-live="polite"><span className="badge verified"><Check size={13} />Tu lugar está confirmado</span><h2>Lo que necesitas saber</h2>
         <EnrollmentDetails event={event} />
         {certificate && <p><Award size={15} className="inline" /> Tu constancia: <a className="link" href={'#/verificar/' + certificate.folio}>{certificate.folio}</a></p>}
-        <p className="muted">¿No puedes asistir? Cancela tu lugar para liberarlo a otra persona.</p><button className="button outline" onClick={() => onEnroll()}>Cancelar mi inscripción</button></section>}
+        <p className="muted">¿No puedes asistir? Cancela tu lugar para liberarlo a otra persona.</p><ConfirmAction message="Tu lugar quedará disponible para otra persona." onConfirm={() => onEnroll()}>Cancelar mi inscripción</ConfirmAction></section>}
       <section className="card panel"><h2>Sobre esta jornada</h2><p className="my-4">{event.description || 'Jornada comunitaria de ' + event.activity.toLowerCase() + ' en ' + event.town + '. Consulta las indicaciones y documenta los resultados con el equipo organizador.'}</p><div className="detail-tiles">{[
         ['Objetivo', event.goal || 'Cuidar y recuperar espacios naturales.'],
         ['Organiza', event.organization || 'Red ambiental comunitaria de Hidalgo'],
@@ -390,17 +388,17 @@ export function Detail({ event, events, project, me, enrolled, favorite, impact,
           {eventMeasures.length > 0 && <div className="grid gap-2 mt-4"><strong>Mediciones de esta jornada</strong>{eventMeasures.map(m => <div key={m.id} className="soft-tile"><div className="flex items-center justify-between gap-2"><strong>{m.plotName || m.kind} · {longDate(m.measuredOn)}</strong><StatusBadge status={m.status} /></div><small>{m.method}</small></div>)}</div>}</>}
           {owner && project && <p className="mt-4"><a className="button primary" href={'#/proyecto/' + project.id}><BarChart3 size={16} />Registrar medición en el proyecto</a></p>}
           <details className="card p-4 mt-4"><summary>Metodología y límites</summary><p className="mt-2">Una cifra «verificada» fue aprobada por un administrador. La supervivencia se calcula entre los ejemplares revisados (vivos ÷ revisados) y se indica qué parte de lo plantado se revisó. CO₂ e infiltración no se estiman hasta contar con datos de especie, suelo y precipitación.</p></details></> :
-          <div className="grid gap-3">{owner && <form className="composer" onSubmit={addNote}><input required maxLength={1000} aria-label="Nueva nota de bitácora" placeholder="Registra un avance o una observación…" value={note} onChange={e => setNote(e.target.value)} /><button className="button primary">Agregar</button></form>}
+          <div className="grid gap-3">{owner && <form className="composer" onSubmit={addNote}><textarea rows={2} className="compact-field" required maxLength={1000} aria-label="Nueva nota de bitácora" placeholder="Registra un avance o una observación…" value={note} onChange={e => setNote(e.target.value)} /><button className="button primary">Agregar</button></form>}
             {logs === null ? <Loading /> : logs.length ? <ul className="log-list">{logs.map(log => <li key={log.id}><p>{log.note}</p><small>{log.author} · {timeAgo(log.createdAt)}</small></li>)}</ul> : <p className="muted">Todavía no hay notas en la bitácora.</p>}</div>}
       </section>
       {event.status !== 'Borrador' && <EventComments event={event} me={me} owner={owner} enrolled={enrolled} notify={notify} />}
-      {owner && event.status === 'Activo' && <Suspense fallback={<Loading text="Cargando asistencia?" />}><CheckinPanel event={event} notify={notify} /></Suspense>}
+      {owner && event.status === 'Activo' && <Suspense fallback={<Loading text="Cargando asistencia…" />}><CheckinPanel event={event} notify={notify} /></Suspense>}
       {owner && attendees && <section className="card panel"><h2>Asistencia</h2><p className="muted my-2">Inscripción, asistencia registrada y asistencia confirmada son cosas distintas. La constancia se emite al confirmar.</p>
-        <div className="flex flex-wrap gap-2 mb-3"><button className="button outline" onClick={async () => { if (!window.confirm('Se confirmará la asistencia de todas las personas con asistencia registrada y se emitirán sus constancias. ¿Continuar?')) return; try { const count = await extras.confirmAllRegistered(event.id); setAttendees(await api.loadAttendees(event.id)); notify(count ? `Se confirmaron ${count} asistencias.` : 'No había asistencias registradas por confirmar.') } catch (problem) { notify(failure(problem), 'error') } }}><Check size={16} />Confirmar a todas las registradas</button><button className="button outline" onClick={() => download(`asistencia-${event.id.slice(0, 8)}.csv`, attendanceCsv(attendees, event))}>Exportar asistencia (CSV)</button><a className="button outline" href={'#/constancias/' + event.id}><Award size={16} />Constancias en lote</a></div>
+        <div className="flex flex-wrap gap-2 mb-3"><ConfirmAction message="Se confirmarán las asistencias registradas y se emitirán las constancias." onConfirm={confirmAll}><Check size={16} />Confirmar a todas las registradas</ConfirmAction><button className="button outline" onClick={() => download(`asistencia-${event.id.slice(0, 8)}.csv`, attendanceCsv(attendees, event))}>Exportar asistencia (CSV)</button><a className="button outline" href={'#/constancias/' + event.id}><Award size={16} />Constancias en lote</a></div>
         {attendees.some(row => row.group) && <div className="group-chips">{groupSummary(attendees).map(item => <span className="chip" key={item.group}>{item.group}: {item.confirmed} de {item.enrolled} confirmadas</span>)}</div>}
         <div className="grid gap-2">{attendees.map(row => <div className="queue-item" key={row.userId}><div><strong>{row.name}</strong><small>{row.attendance === 'inscrito' ? 'Inscrito' : row.attendance === 'registrada' ? 'Asistencia registrada' : 'Asistencia confirmada'}</small>{(row.group || row.memberCode) && <small>{row.group ? 'Grupo: ' + row.group : ''}{row.group && row.memberCode ? ' · ' : ''}{row.memberCode ? 'Matrícula: ' + row.memberCode : ''}</small>}</div>
-          <div className="flex flex-wrap gap-2">{row.attendance === 'inscrito' && <button className="button outline" onClick={() => void mark(row, 'registrada')}>Registrar asistencia</button>}{row.attendance === 'registrada' && <><button className="button primary" onClick={() => void mark(row, 'confirmada')}>Confirmar asistencia</button><button className="button outline" onClick={() => void mark(row, 'inscrito')}>Deshacer</button></>}<button className="button outline danger" onClick={() => void remove(row)}>Quitar de la jornada</button></div></div>)}{!attendees.length && <p className="muted">Todavía no hay inscripciones.</p>}</div>
-        {event.status === 'Activo' && <button className="button outline mt-4" onClick={() => { if (window.confirm('Al finalizar la jornada se cerrarán las inscripciones. ¿Continuar?')) void onFinish() }}>Finalizar jornada</button>}</section>}
+          <div className="flex flex-wrap gap-2">{row.attendance === 'inscrito' && <button className="button outline" onClick={() => void mark(row, 'registrada')}>Registrar asistencia</button>}{row.attendance === 'registrada' && <><button className="button primary" onClick={() => void mark(row, 'confirmada')}>Confirmar asistencia</button><button className="button outline" onClick={() => void mark(row, 'inscrito')}>Deshacer</button></>}<ConfirmAction className="button outline danger" message={'Se liberará el lugar de ' + row.name + '.'} onConfirm={() => remove(row)}>Quitar de la jornada</ConfirmAction></div></div>)}{!attendees.length && <p className="muted">Todavía no hay inscripciones.</p>}</div>
+        {event.status === 'Activo' && <ConfirmAction className="button outline mt-4" message="Al finalizar, se cerrarán las inscripciones." onConfirm={onFinish}>Finalizar jornada</ConfirmAction>}</section>}
       <section className="card panel"><div className="section-heading"><h2>Ubicación</h2>{located && <div className="flex flex-wrap gap-2"><a className="button outline" target="_blank" rel="noopener noreferrer" href={streetViewUrl(event.lat!, event.lng!)}><Eye size={16} />Street View</a><a className="button outline" target="_blank" rel="noopener noreferrer" href={directionsUrl(event)}><Navigation size={16} />Cómo llegar</a></div>}</div>
         {located ? <MapView className="map-board location-board" label={'Punto de reunión de ' + event.title} point={{ lat: event.lat!, lng: event.lng! }} sites={project ? [{ lat: project.lat, lng: project.lng, title: project.title }] : undefined} /> : <p className="muted">La organización aún no marcó el punto de reunión.</p>}<p className="mt-3"><strong>Punto de reunión:</strong> {event.location || event.town}, Hidalgo{project ? <span className="muted"> · El círculo marca el sitio del proyecto.</span> : null}</p></section>
     </div>
@@ -416,6 +414,7 @@ function EventComments({ event, me, owner, enrolled, notify }: { event: Event; m
   const [list, setList] = useState<EventComment[] | null>(null)
   const [text, setText] = useState('')
   const [caption, setCaption] = useState('')
+  const [commentError, setCommentError] = useState('')
   const [file, setFile] = useState<File | null>(null)
   const [busy, setBusy] = useState(false)
   const moderator = owner || api.isAdmin(me)
@@ -426,17 +425,18 @@ function EventComments({ event, me, owner, enrolled, notify }: { event: Event; m
   async function submit(e: FormEvent) {
     e.preventDefault()
     if (!me || !text.trim()) return
+    if (isUnreadableText(text)) { setCommentError(readableTextHint); return }
     if (file && !caption.trim()) { notify('Describe brevemente qué muestra la fotografía.', 'error'); return }
     if (file && (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 2 * 1024 * 1024)) { notify('La fotografía debe ser JPG, PNG o WebP menor de 2 MB.', 'error'); return }
     setBusy(true)
     try { const url = file ? await api.uploadImage(file, me.id) : ''; await mod.addEventComment(event.id, me.id, text.trim(), url, caption.trim()); setText(''); setCaption(''); setFile(null); await reload() }
     catch (problem) { notify(failure(problem), 'error') } finally { setBusy(false) }
   }
-  const remove = async (comment: EventComment) => { if (!window.confirm('¿Eliminar este comentario? No se puede deshacer.')) return; try { await mod.deleteEventComment(comment.id); await reload() } catch (problem) { notify(failure(problem), 'error') } }
+  const remove = async (comment: EventComment) => { try { await mod.deleteEventComment(comment.id); await reload() } catch (problem) { notify(failure(problem), 'error') } }
   return <section className="card panel"><h2>Comentarios y fotos</h2>
     <p className="muted my-2">Quienes participan comparten lo que vivieron. {moderator ? 'Como organización puedes ocultar o eliminar lo que no corresponda.' : 'La organización puede ocultar contenido inapropiado.'}</p>
     {moderator && list && <AiReviewButton items={list.filter(item => !item.hidden).map(item => ({ id: item.id, text: item.body }))} onFlags={setFlags} />}
-    {canPost ? <form className="grid gap-2 my-3" onSubmit={submit}><textarea aria-label="Comentario" value={text} onChange={e => setText(e.target.value)} maxLength={500} placeholder="Cuenta cómo te fue o comparte un dato útil…" required />
+    {canPost ? <form className="grid gap-2 my-3" onSubmit={submit}><textarea aria-label="Comentario" aria-invalid={Boolean(commentError)} aria-describedby={commentError ? 'event-comment-error' : undefined} value={text} onChange={e => { setText(e.target.value); setCommentError('') }} maxLength={500} placeholder="Cuenta cómo te fue o comparte un dato útil…" required />{commentError && <p id="event-comment-error" className="notice error" role="alert">{commentError}</p>}
       <div className="grid gap-2 sm:grid-cols-2"><label className="grid gap-1 text-sm font-semibold">Fotografía (opcional)<input type="file" accept="image/jpeg,image/png,image/webp" onChange={e => setFile(e.target.files?.[0] ?? null)} /></label>{file && <label className="grid gap-1 text-sm font-semibold">¿Qué muestra la foto?<input value={caption} onChange={e => setCaption(e.target.value)} maxLength={200} placeholder="Qué se ve y dónde" /></label>}</div>
       <button className="button primary w-fit" disabled={busy}>{busy ? 'Publicando…' : 'Publicar'}</button></form>
       : <p className="notice my-3">{me ? 'Inscríbete a la jornada para comentar o compartir fotos.' : 'Inicia sesión e inscríbete para comentar.'}</p>}
@@ -445,8 +445,8 @@ function EventComments({ event, me, owner, enrolled, notify }: { event: Event; m
       {item.hidden && !moderator && <p className="notice">Tu comentario fue ocultado por la organización: {item.hiddenReason}</p>}
       <p className="break-words">{item.body}</p><FlagBadge flag={flags[item.id]} />
       {item.photoUrl && <figure><img src={item.photoUrl} alt={item.photoCaption || 'Fotografía de la jornada'} loading="lazy" /><figcaption>{item.photoCaption}</figcaption></figure>}
-      {moderator ? <div className="mod-row"><ModerationBar hidden={item.hidden} reason={item.hiddenReason} onHide={reason => mod.setHidden('event_comments', item.id, true, reason).then(reload)} onShow={() => mod.setHidden('event_comments', item.id, false).then(reload)} /><button type="button" className="mod-open danger" onClick={() => void remove(item)}>Eliminar</button></div>
-        : me?.id === item.authorId && <button type="button" className="mod-open danger" onClick={() => void remove(item)}>Eliminar mi comentario</button>}</li>)}
+      {moderator ? <div className="mod-row"><ModerationBar hidden={item.hidden} reason={item.hiddenReason} onHide={reason => mod.setHidden('event_comments', item.id, true, reason).then(reload)} onShow={() => mod.setHidden('event_comments', item.id, false).then(reload)} /><ConfirmAction className="mod-open danger" message="Se eliminará este comentario." onConfirm={() => remove(item)}>Eliminar</ConfirmAction></div>
+        : me?.id === item.authorId && <ConfirmAction className="mod-open danger" message="Se eliminará tu comentario." onConfirm={() => remove(item)}>Eliminar mi comentario</ConfirmAction>}</li>)}
       {!list.length && <li className="muted">Todavía no hay comentarios.</li>}</ul>}</section>
 }
 
@@ -463,6 +463,8 @@ export function Community({ posts, me, stats, projects, reload, notify, targetPo
   const [filterTown, setFilterTown] = useState('')
   const [open, setOpen] = useState(targetComment ? targetPost ?? '' : '')
   const [reply, setReply] = useState('')
+  const [postError, setPostError] = useState('')
+  const [replyError, setReplyError] = useState('')
   const [flags, setFlags] = useState<Flags>({})
   useEffect(() => {
     if (targetComment && posts?.length) document.getElementById('comment-' + targetComment)?.scrollIntoView({ block: 'center' })
@@ -473,19 +475,38 @@ export function Community({ posts, me, stats, projects, reload, notify, targetPo
   const shown = (posts ?? []).filter(post => (!filterKind || post.kind === filterKind) && (!filterTown || post.town === filterTown))
   const placeholder = kind === 'pregunta' ? 'Escribe tu pregunta…' : kind === 'propuesta' ? 'Describe tu propuesta…' : '¿Qué apoyo necesitas?'
   return <div className="community-layout"><div className="grid gap-4">
-    {me ? <form className="card panel grid gap-3" onSubmit={e => { e.preventDefault(); const text = message.trim(); if (!text) return; setMessage(''); void run(() => api.addPost(me.id, { body: text, kind, town, projectId: postProject }), 'Publicación creada.') }}>
+    {me ? <form className="card panel grid gap-3" onSubmit={e => { e.preventDefault(); const text = message.trim(); if (!text) return; if (isUnreadableText(text)) { setPostError(readableTextHint); return }; setMessage(''); void run(() => api.addPost(me.id, { body: text, kind, town, projectId: postProject }), 'Publicación creada.') }}>
       <div className="intent-chips" role="radiogroup" aria-label="Tipo de publicación">{(Object.keys(kindLabels) as PostKind[]).map(item => <button type="button" role="radio" aria-checked={kind === item} key={item} className={'chip-button ' + (kind === item ? 'on' : '')} onClick={() => setKind(item)}>{kindLabels[item]}</button>)}</div>
-      <div className="composer"><span className="avatar">{initials(me.name)}</span><textarea rows={2} required maxLength={1000} aria-label="Nueva publicación" placeholder={placeholder} value={message} onChange={e => setMessage(e.target.value)} /></div>
-      <div className="flex flex-wrap gap-2"><select aria-label="Proyecto relacionado" value={postProject} onChange={e => setPostProject(e.target.value)}><option value="">Proyecto relacionado (opcional)</option>{projects.map(item => <option key={item.id} value={item.id}>{item.title}</option>)}</select><select aria-label="Municipio de la publicación" value={town} onChange={e => setTown(e.target.value)}><option value="">Municipio (opcional)</option>{municipalities.map(item => <option key={item}>{item}</option>)}</select><button className="button primary"><Plus size={16} />Publicar</button></div></form> : <div className="card panel"><a className="link" href="#/acceso">Inicia sesión</a> para participar en la comunidad.</div>}
+      <div className="composer"><span className="avatar">{initials(me.name)}</span><textarea rows={2} required maxLength={1000} aria-label="Nueva publicación" aria-invalid={Boolean(postError)} aria-describedby={postError ? 'community-post-error' : undefined} placeholder={placeholder} value={message} onChange={e => { setMessage(e.target.value); setPostError('') }} /></div>
+      {postError && <p id="community-post-error" className="notice error" role="alert">{postError}</p>}
+      <div className="community-form-fields">
+        <div>
+          <label htmlFor="community-project">Proyecto relacionado</label>
+          <select id="community-project" value={postProject} onChange={e => setPostProject(e.target.value)} aria-describedby={postProject ? 'community-project-name' : undefined}>
+            <option value="">Sin proyecto</option>
+            {projects.map(item => <option key={item.id} value={item.id}>{item.title}</option>)}
+          </select>
+          {postProject && <small id="community-project-name" className="muted">{projects.find(item => item.id === postProject)?.title}</small>}
+        </div>
+        <div>
+          <label htmlFor="community-town">Municipio</label>
+          <select id="community-town" value={town} onChange={e => setTown(e.target.value)}>
+            <option value="">Sin municipio</option>
+            {municipalities.map(item => <option key={item}>{item}</option>)}
+          </select>
+        </div>
+        <button className="button primary"><Plus size={16} />Publicar</button>
+      </div>
+    </form> : <div className="card panel"><a className="link" href="#/acceso">Inicia sesión</a> para participar en la comunidad.</div>}
     <div className="flex flex-wrap gap-2"><select aria-label="Filtrar por tipo" value={filterKind} onChange={e => setFilterKind(e.target.value)}><option value="">Todos los tipos</option>{(Object.keys(kindLabels) as PostKind[]).map(item => <option key={item} value={item}>{kindBadge[item]}</option>)}</select><select aria-label="Filtrar por municipio" value={filterTown} onChange={e => setFilterTown(e.target.value)}><option value="">Todos los municipios</option>{Array.from(new Set((posts ?? []).map(p => p.town).filter(Boolean))).sort().map(item => <option key={item}>{item}</option>)}</select></div>
     {targetPost && <a className="button outline w-fit" href="#/comunidad">Ver toda la comunidad</a>}
     {posts === null && <Loading />}
-    {shown.map(post => <article className={'card panel post ' + (post.status === 'cerrada' ? 'closed' : '')} key={post.id}><div className="flex items-start justify-between gap-3"><div className="icon-line"><span className="avatar">{initials(post.name)}</span><div><strong>{post.name}</strong><small>{post.meta} · {timeAgo(post.createdAt)}</small></div></div><div className="flex flex-wrap items-center gap-2"><span className={'badge kind-' + post.kind}>{kindBadge[post.kind]}</span>{post.town && <span className="badge">{post.town}</span>}{post.status === 'cerrada' && <span className="badge">Atendida</span>}{(me?.id === post.authorId || api.isAdmin(me)) && <button className="icon-btn" aria-label="Eliminar publicación" onClick={() => { if (window.confirm('¿Eliminar esta publicación?')) void run(() => api.removePost(post.id)) }}><Trash2 size={16} /></button>}</div></div>
+    {shown.map(post => <article className={'card panel post ' + (post.status === 'cerrada' ? 'closed' : '')} key={post.id}><div className="flex items-start justify-between gap-3"><div className="icon-line"><span className="avatar">{initials(post.name)}</span><div><strong>{post.name}</strong><small>{post.meta} · {timeAgo(post.createdAt)}</small></div></div><div className="flex flex-wrap items-center gap-2"><span className={'badge kind-' + post.kind}>{kindBadge[post.kind]}</span>{post.town && <span className="badge">{post.town}</span>}{post.status === 'cerrada' && <span className="badge">Atendida</span>}{(me?.id === post.authorId || api.isAdmin(me)) && <ConfirmAction className="icon-btn" label="Eliminar publicación" message="Se eliminará esta publicación." onConfirm={() => run(() => api.removePost(post.id))}><Trash2 size={16} aria-hidden="true" /></ConfirmAction>}</div></div>
       {post.hidden && <p className="notice">{me?.id === post.authorId ? 'Tu publicación fue ocultada: ' : 'Publicación oculta: '}{post.hiddenReason}</p>}<p className="my-4 break-words">{post.text}</p>{canMod(post) && <ModerationBar hidden={post.hidden} reason={post.hiddenReason} onHide={reason => mod.setHidden('posts', post.id, true, reason).then(reload)} onShow={() => mod.setHidden('posts', post.id, false).then(reload)} />}
-      <div className="post-actions"><button className="icon-line" aria-pressed={post.liked} onClick={() => me ? void run(() => api.toggleLike(post.id, me.id, !post.liked)) : go('/acceso')}><Heart size={17} fill={post.liked ? 'currentColor' : 'none'} />{post.likes}</button><button className="icon-line" aria-expanded={open === post.id} onClick={() => { setOpen(open === post.id ? '' : post.id); setReply('') }}><MessageSquare size={16} />{post.comments.length} comentarios</button>
+      <div className="post-actions"><button className="icon-line" aria-pressed={post.liked} onClick={() => me ? void run(() => api.toggleLike(post.id, me.id, !post.liked)) : go('/acceso')}><Heart size={17} fill={post.liked ? 'currentColor' : 'none'} />{post.likes}</button><button className="icon-line" aria-expanded={open === post.id} onClick={() => { setOpen(open === post.id ? '' : post.id); setReply(''); setReplyError('') }}><MessageSquare size={16} />{post.comments.length} comentarios</button>
         {me?.id === post.authorId && post.kind !== 'pregunta' && <button className="icon-line" onClick={() => void run(() => api.setPostStatus(post.id, post.status === 'abierta' ? 'cerrada' : 'abierta'))}>{post.status === 'abierta' ? 'Marcar como atendida' : 'Reabrir'}</button>}
         {api.isOrg(me) && post.kind === 'propuesta' && post.status === 'abierta' && <button className="icon-line" onClick={() => void run(async () => { const id = await api.draftFromPost(post, me!.id, me!.organization); go('/crear/' + id) }, 'Se creó un borrador a partir de la propuesta.')}>Convertir en borrador de jornada</button>}</div>
-      {open === post.id && <div className="grid gap-3 mt-4">{canMod(post) && post.comments.some(item => !item.hidden) && <AiReviewButton label="Revisar comentarios con IA" items={post.comments.filter(item => !item.hidden).map(item => ({ id: item.id, text: item.text }))} onFlags={next => setFlags(previous => ({ ...previous, ...next }))} />}{post.comments.map(item => <div className="soft-tile" key={item.id} id={'comment-' + item.id}><strong>{item.name}</strong>{item.hidden && <p className="notice">{me?.id === item.authorId ? 'Tu comentario fue ocultado: ' : 'Comentario oculto: '}{item.hiddenReason}</p>}<p className="break-words">{item.text}</p><FlagBadge flag={flags[item.id]} />{canMod(post) && <ModerationBar hidden={item.hidden} reason={item.hiddenReason} onHide={reason => mod.setHidden('post_comments', item.id, true, reason).then(reload)} onShow={() => mod.setHidden('post_comments', item.id, false).then(reload)} />}<button type="button" className="icon-line mt-2" aria-label={item.liked ? 'Quitar me gusta del comentario' : 'Me gusta este comentario'} aria-pressed={item.liked} onClick={() => me ? void run(() => api.toggleCommentLike(item.id, me.id, !item.liked)) : go('/acceso')}><Heart size={17} fill={item.liked ? 'currentColor' : 'none'} />{item.likes}</button></div>)}{me ? <form className="composer" onSubmit={e => { e.preventDefault(); const text = reply.trim(); if (!text) return; setReply(''); void run(() => api.addComment(post.id, me.id, text), 'Comentario publicado.') }}><textarea rows={2} required maxLength={500} aria-label="Comentario" placeholder="Escribe un comentario…" value={reply} onChange={e => setReply(e.target.value)} /><button className="button outline">Comentar</button></form> : <a className="link" href="#/acceso">Inicia sesión para comentar</a>}</div>}
+      {open === post.id && <div className="grid gap-3 mt-4">{canMod(post) && post.comments.some(item => !item.hidden) && <AiReviewButton label="Revisar comentarios con IA" items={post.comments.filter(item => !item.hidden).map(item => ({ id: item.id, text: item.text }))} onFlags={next => setFlags(previous => ({ ...previous, ...next }))} />}{post.comments.map(item => <div className="soft-tile" key={item.id} id={'comment-' + item.id}><strong>{item.name}</strong>{item.hidden && <p className="notice">{me?.id === item.authorId ? 'Tu comentario fue ocultado: ' : 'Comentario oculto: '}{item.hiddenReason}</p>}<p className="break-words">{item.text}</p><FlagBadge flag={flags[item.id]} />{canMod(post) && <ModerationBar hidden={item.hidden} reason={item.hiddenReason} onHide={reason => mod.setHidden('post_comments', item.id, true, reason).then(reload)} onShow={() => mod.setHidden('post_comments', item.id, false).then(reload)} />}<button type="button" className="icon-line mt-2" aria-label={item.liked ? 'Quitar me gusta del comentario' : 'Me gusta este comentario'} aria-pressed={item.liked} onClick={() => me ? void run(() => api.toggleCommentLike(item.id, me.id, !item.liked)) : go('/acceso')}><Heart size={17} fill={item.liked ? 'currentColor' : 'none'} />{item.likes}</button></div>)}{me ? <form className="composer" onSubmit={e => { e.preventDefault(); const text = reply.trim(); if (!text) return; if (isUnreadableText(text)) { setReplyError(readableTextHint); return }; setReply(''); void run(() => api.addComment(post.id, me.id, text), 'Comentario publicado.') }}><textarea rows={2} required maxLength={500} aria-label="Comentario" aria-invalid={Boolean(replyError)} aria-describedby={replyError ? 'community-reply-error' : undefined} placeholder="Escribe un comentario…" value={reply} onChange={e => { setReply(e.target.value); setReplyError('') }} /><button className="button outline">Comentar</button>{replyError && <p id="community-reply-error" className="notice error w-full" role="alert">{replyError}</p>}</form> : <a className="link" href="#/acceso">Inicia sesión para comentar</a>}</div>}
     </article>)}
     {posts && !shown.length && <p className="card panel">{targetPost ? 'Esta publicación ya no está disponible.' : posts.length ? 'No hay publicaciones con ese filtro.' : 'Aún no hay publicaciones. Haz una pregunta, propón una jornada o pide apoyo.'}</p>}
   </div><aside className="grid gap-4 content-start"><section className="soft-tile panel"><Users size={20} /><h2>{stats ? num(stats.people) : '—'} {stats?.people === 1 ? 'persona' : 'personas'}</h2><p>Se han inscrito a jornadas ambientales en Hidalgo.</p></section>

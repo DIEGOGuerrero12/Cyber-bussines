@@ -7,7 +7,7 @@ import type { Profile } from './lib/api'
 import * as extras from './lib/extrasApi'
 import type { EventCertificate, OrgImpact, ReportRecord } from './lib/extrasApi'
 import { beforeAfter, coveragePct, kindText, reportCsv, survivalPct } from './lib/reports'
-import { Category, download, ErrorState, Loading } from './ui'
+import { Category, ConfirmAction, download, ErrorState, Loading } from './ui'
 import { ImpactSummary } from './ia/Widgets'
 
 type Notify = (text: string, kind?: 'ok' | 'error') => void
@@ -64,19 +64,16 @@ export function ReportPage({ folio, signedIn }: { folio: string; signedIn: boole
 /* ───────────── Constancias de una jornada (en lote, con QR) ───────────── */
 export function CertificatesPage({ event, me, notify }: { event: Event; me: Profile; notify: Notify }) {
   const [list, setList] = useState<EventCertificate[] | null>(null)
-  const [busy, setBusy] = useState(false)
   const allowed = event.organizerId === me.id || api.isAdmin(me)
   const load = useCallback(() => { extras.loadEventCertificates(event.id).then(setList).catch(problem => { setList([]); notify(failure(problem), 'error') }) }, [event.id, notify])
   useEffect(() => { if (allowed) load() }, [allowed, load])
   if (!allowed) return <div className="card panel"><h1>Solo la organización de la jornada</h1><a className="button outline mt-3" href={'#/evento/' + event.id}>Volver a la jornada</a></div>
   async function confirmAll() {
-    if (!window.confirm('Se confirmará la asistencia de todas las personas con asistencia registrada y se emitirán sus constancias. ¿Continuar?')) return
-    setBusy(true)
-    try { const count = await extras.confirmAllRegistered(event.id); notify(count ? `Se confirmaron ${count} asistencias y se emitieron sus constancias.` : 'No había asistencias registradas por confirmar.'); load() } catch (problem) { notify(failure(problem), 'error') } finally { setBusy(false) }
+    try { const count = await extras.confirmAllRegistered(event.id); notify(count ? `Se confirmaron ${count} asistencias y se emitieron sus constancias.` : 'No había asistencias registradas por confirmar.'); load() } catch (problem) { notify(failure(problem), 'error') }
   }
   return <div><div className="no-print"><a href={'#/evento/' + event.id} className="icon-line mb-4"><ArrowLeft size={16} />Volver a la jornada</a>
     <div className="section-heading"><div><h1>Constancias de la jornada</h1><p>{event.title} · {longDate(event.date)}. Cada constancia lleva un QR que cualquiera puede escanear para verificarla.</p></div>
-      <div className="flex flex-wrap gap-2"><button className="button outline" disabled={busy} onClick={() => void confirmAll()}><Check size={16} />Confirmar a todas las registradas</button><button className="button primary" onClick={() => window.print()} disabled={!list?.length}><Printer size={16} />Imprimir o guardar PDF</button></div></div></div>
+      <div className="flex flex-wrap gap-2"><ConfirmAction message="Se confirmarán las asistencias registradas y se emitirán las constancias." onConfirm={confirmAll}><Check size={16} />Confirmar a todas las registradas</ConfirmAction><button className="button primary" onClick={() => window.print()} disabled={!list?.length}><Printer size={16} />Imprimir o guardar PDF</button></div></div></div>
     {list === null ? <Loading /> : list.length ? <div className="cert-grid">{list.map(item => <article className="cert-card" key={item.folio}>
       <span className="eyebrow">Constancia de participación</span><h2>{item.name}</h2>
       <p>Participó en <strong>{event.title}</strong>{event.town ? ` (${event.town})` : ''}, el {longDate(event.date)} · {schedule(event)}.</p>{event.organization && <p className="muted">Organiza: {event.organization}</p>}
@@ -104,14 +101,13 @@ export function CheckInPage({ eventId, code, me }: { eventId: string; code: stri
 /* ───────────── QR de asistencia para quien organiza ───────────── */
 export function CheckinPanel({ event, notify }: { event: Event; notify: Notify }) {
   const [code, setCode] = useState('')
-  const [busy, setBusy] = useState(false)
   useEffect(() => { extras.getCheckinCode(event.id).then(setCode).catch(problem => notify(failure(problem), 'error')) }, [event.id, notify])
   const link = code ? appLink(`/checkin/${event.id}/${code}`) : ''
   return <section className="card panel checkin-print"><h2>Registro de asistencia con QR</h2>
     <p className="muted my-2">Muestra este código el día de la jornada. Cada persona inscrita lo escanea con la cámara de su celular y su asistencia queda «registrada». Solo funciona el día de la jornada.</p>
     <div className="checkin-box">{link ? <QrImage text={link} size={170} label="Código QR para registrar asistencia" /> : <Loading />}
       <div className="grid gap-2"><small className="break-all muted">{link}</small>
-        <div className="flex flex-wrap gap-2"><button className="button outline no-print" onClick={() => { document.body.classList.add('print-checkin'); window.print(); setTimeout(() => document.body.classList.remove('print-checkin'), 800) }}><Printer size={16} />Imprimir</button><button className="button outline no-print" disabled={busy} onClick={async () => { if (!window.confirm('El código anterior dejará de funcionar. ¿Generar uno nuevo?')) return; setBusy(true); try { setCode(await extras.regenerateCheckin(event.id)); notify('Código nuevo generado.') } catch (problem) { notify(failure(problem), 'error') } finally { setBusy(false) } }}><RefreshCw size={16} />Generar código nuevo</button></div></div></div></section>
+        <div className="flex flex-wrap gap-2"><button className="button outline no-print" onClick={() => { document.body.classList.add('print-checkin'); window.print(); setTimeout(() => document.body.classList.remove('print-checkin'), 800) }}><Printer size={16} />Imprimir</button><ConfirmAction className="button outline no-print" message="El código QR anterior dejará de funcionar." onConfirm={async () => { try { setCode(await extras.regenerateCheckin(event.id)); notify('Código nuevo generado.') } catch (problem) { notify(failure(problem), 'error') } }}><RefreshCw size={16} />Generar código nuevo</ConfirmAction></div></div></div></section>
 }
 
 /* ───────────── Perfil público de impacto ───────────── */
