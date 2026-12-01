@@ -40,6 +40,19 @@ export function headline(items: Item[], offers: Offer[]): string {
   return [...covers.filter(cover => cover.done), ...covers.filter(cover => !cover.done)].map(text).join(' · ')
 }
 
+export type ReportKind = 'aviso' | 'denuncia' | 'sugerencia'
+export const reportKinds: [ReportKind, string][] = [['aviso', 'Aviso'], ['denuncia', 'Denuncia'], ['sugerencia', 'Sugerencia']]
+export type Topic = 'residuos' | 'agua' | 'bosque' | 'fauna' | 'suelo' | 'otro'
+export const topics: [Topic, string][] = [['residuos', 'Residuos'], ['agua', 'Agua'], ['bosque', 'Bosque y árboles'], ['fauna', 'Fauna'], ['suelo', 'Suelo y erosión'], ['otro', 'Otro']]
+export const topicLabel = (topic: string) => topics.find(([value]) => value === topic)?.[1] ?? 'Otro'
+export type Urgency = 'baja' | 'media' | 'alta'
+export const urgencyLabel: Record<Urgency, string> = { baja: 'Sin prisa', media: 'Esta temporada', alta: 'Urgente' }
+const urgencyRank: Record<Urgency, number> = { alta: 0, media: 1, baja: 2 }
+/** Orden del tablero: lo urgente primero y, a igual urgencia, lo que tiene fecha más cercana. */
+export function byUrgency(a: { urgency: Urgency; neededBy: string }, b: { urgency: Urgency; neededBy: string }) {
+  return urgencyRank[a.urgency] - urgencyRank[b.urgency] || (a.neededBy || '9999').localeCompare(b.neededBy || '9999')
+}
+
 export type NeedStatus = 'pendiente' | 'buscando' | 'ofrecido' | 'programada' | 'resultado' | 'atendido' | 'rechazada'
 export const statusLabel: Record<NeedStatus, string> = { pendiente: 'En revisión', buscando: 'Buscando apoyo', ofrecido: 'Apoyo ofrecido', programada: 'Atención programada', resultado: 'Resultado en revisión', atendido: 'Atendido', rechazada: 'No publicado' }
 export const statusHelp: Record<NeedStatus, string> = {

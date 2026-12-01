@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import type { ReactNode } from 'react'
 import { ArrowRight, Leaf, MapPin, Users } from 'lucide-react'
 import { categories, dateParts, photo, schedule, spotsLeft } from './data'
@@ -80,4 +81,22 @@ export function timeAgo(iso: string) {
   if (hours < 24) return `hace ${hours} h`
   const days = Math.round(hours / 24)
   return days < 30 ? `hace ${days} d` : new Date(iso).toLocaleDateString('es-MX', { day: 'numeric', month: 'short', year: 'numeric' })
+}
+
+/** Ocultar (con motivo) o volver a mostrar un contenido. Lo oculto sigue visible para quien lo publicó y para quien modera. */
+export function ModerationBar({ hidden, reason, onHide, onShow, label = 'Ocultar', confirmLabel = 'Ocultar' }: { hidden: boolean; reason?: string; onHide: (reason: string) => Promise<void>; onShow?: () => Promise<void>; label?: string; confirmLabel?: string }) {
+  const [open, setOpen] = useState(false)
+  const [text, setText] = useState('')
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+  async function run(action: () => Promise<void>, done: () => void) {
+    setBusy(true); setError('')
+    try { await action(); done() } catch (problem) { setError(problem instanceof Error ? problem.message : 'No se pudo completar.') } finally { setBusy(false) }
+  }
+  if (hidden) return <div className="mod-note" role="status"><span>Oculto{reason ? ': ' + reason : ''}</span>{onShow && <button type="button" className="button outline" disabled={busy} onClick={() => void run(onShow, () => undefined)}>Mostrar de nuevo</button>}</div>
+  if (!open) return <button type="button" className="mod-open" onClick={() => setOpen(true)}>{label}</button>
+  return <form className="mod-form" onSubmit={e => { e.preventDefault(); void run(() => onHide(text), () => { setOpen(false); setText('') }) }}>
+    <input aria-label="Motivo" value={text} onChange={e => setText(e.target.value)} maxLength={200} placeholder="Motivo (lo verá quien lo publicó)" autoFocus />
+    <div className="flex flex-wrap gap-2"><button className="button primary" disabled={busy}>{busy ? 'Un momento…' : confirmLabel}</button><button type="button" className="button outline" onClick={() => { setOpen(false); setError('') }}>Cancelar</button></div>
+    {error && <p className="notice error" role="alert">{error}</p>}</form>
 }
