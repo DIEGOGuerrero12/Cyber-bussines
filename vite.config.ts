@@ -10,7 +10,7 @@ export default defineConfig({
     generateBundle: {
       order: 'post',
       handler(_, bundle) {
-        const publicAssets = ['offline.html', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png', 'portada.jpg', 'bosque.jpg', 'rio.jpg', 'humedal.jpg']
+        const publicAssets = ['offline.html', 'manifest.webmanifest', 'favicon.png', 'icon-180.png', 'icon-192.png', 'icon-512.png', 'icon-maskable.png', 'portada.jpg', 'bosque.jpg', 'rio.jpg', 'humedal.jpg']
         const precache = [...Object.keys(bundle).filter(name => name !== 'index.html'), ...publicAssets].sort()
         const worker = readFileSync(new URL('./src/service-worker.js', import.meta.url), 'utf8')
         const manifest = JSON.stringify(precache)

@@ -12,7 +12,7 @@ import { NeedPage, NeedsBoard, ReportNeed } from './Needs'
 import type { NeedsState } from './Needs'
 import { blankFilters, Community, CreateEvent, Dashboard, Detail, Explore, Landing, MyEvents } from './Screens'
 import type { Filters, LoadState } from './Screens'
-import { Brand, ErrorState, Loading, Toasts, go, linkToEvent, timeAgo } from './ui'
+import { Brand, ErrorState, Loading, Toasts, go, linkToEvent, logoUrl, timeAgo } from './ui'
 import type { Toast } from './ui'
 import { today } from './data'
 import type { Event } from './data'
@@ -93,7 +93,7 @@ function Shell({ page, me, noticeCount, onExit, children }: { page: string; me: 
     </header><main className="app-content">{children}</main></div>
     <dialog ref={mobileMenu} id="mobile-menu" className="mobile-menu" aria-labelledby="mobile-menu-title">
       <div className="flex items-center justify-between gap-3">
-        <strong id="mobile-menu-title">Menú</strong>
+        <strong id="mobile-menu-title" className="icon-line"><img className="size-9 rounded-lg" src={logoUrl} alt="" width={36} height={36} />Menú</strong>
         <button type="button" className="sidebar-toggle" aria-label="Cerrar menú" onClick={closeMobileMenu}>
           <X size={20} aria-hidden="true" />
         </button>

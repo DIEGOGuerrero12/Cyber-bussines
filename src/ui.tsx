@@ -6,9 +6,10 @@ import type { MeasureStatus } from './lib/api'
 
 export const linkToEvent = (event: Event) => '#/evento/' + event.id
 export const go = (path: string) => { location.hash = path }
+export const logoUrl = import.meta.env.BASE_URL + 'icon-192.png'
 
 export function Brand() {
-  return <a href="#/" className="brand"><span><Leaf size={19} /></span><strong>Yoltlalli<small>HIDALGO</small></strong></a>
+  return <a href="#/" className="brand"><span><img src={logoUrl} alt="" width={40} height={40} /></span><strong>Yoltlalli<small>HIDALGO</small></strong></a>
 }
 
 export function Category({ name }: { name: string }) {
@@ -60,7 +61,10 @@ export function Toasts({ items, dismiss }: { items: Toast[]; dismiss: (id: numbe
 }
 
 export function Loading({ text = 'Cargando…' }: { text?: string }) {
-  return <div className="loading" role="status"><span className="spinner" />{text}</div>
+  return <div className="loading" role="status">
+    <span className="loading-logo" aria-hidden="true"><img src={logoUrl} alt="" width={44} height={44} /></span>
+    <span>{text}</span>
+  </div>
 }
 
 /** Falla de carga con opción de reintentar (distinta del catálogo vacío). */
