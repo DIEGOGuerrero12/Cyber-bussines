@@ -18,6 +18,10 @@
   h3 { font-size: 1.125rem; }
   p { color: #4C646C; line-height: 1.65; }
   small { color: #4C646C; }
+  h1, h2, h3, h4, p, li, small, strong, blockquote, label, td, th, figcaption, summary, dd, dt { overflow-wrap: anywhere; }
+  select { text-overflow: ellipsis; }
+  input, textarea, select, .button { max-width: 100%; }
+  img, video, canvas, svg { max-width: 100%; }
   button, summary { cursor: pointer; }
   :focus-visible { outline: 3px solid #5D8237; outline-offset: 3px; }
   button:disabled { cursor: default; opacity: .55; }
@@ -31,7 +35,7 @@
   .wrap { @apply mx-auto; width: min(1120px, calc(100% - 2rem)); }
   .card { @apply rounded-2xl border bg-white; border-color: #D1D4D3; }
   .panel { @apply p-5; }
-  .button { @apply inline-flex min-h-10 items-center justify-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition-colors; white-space: nowrap; border: 1px solid transparent; }
+  .button { @apply inline-flex min-h-10 items-center justify-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition-colors; text-align: center; line-height: 1.25; max-width: 100%; border: 1px solid transparent; }
   .primary { @apply bg-pine text-white hover:bg-forest; }
   .light { @apply bg-[#E0EBD3] text-forest hover:bg-[#CFE0BA]; }
   .outline { @apply border-[#CDD2CF] bg-white text-forest hover:bg-mist; }
@@ -394,6 +398,49 @@
   .hero-sub { @apply mt-6 text-sm; color: #ffffffcc; }
   .hero-sub a { text-decoration: underline; text-underline-offset: 3px; }
   .hero h1 { font-size: clamp(2.6rem, 5.4vw, 4rem); }
+
+  /* ── Que nada se corte ── */
+  .badge { max-width: 100%; line-height: 1.25; text-align: left; }
+  .card, .panel, .soft-tile, .compact > div, .event-content, .need-body, .queue-item > *, .offer-row > *, .cover-row > *, .task > *, .pending-row > span { min-width: 0; }
+  .filters select, .filters .search { min-width: min(100%, 11rem); }
+  .filters .button { flex: 0 0 auto; }
+  .intent-chips { align-items: stretch; }
+  .chip-button { text-align: left; line-height: 1.25; }
+  .metric strong, .tile-value { overflow-wrap: anywhere; }
+  .calc-wrap { @apply overflow-x-auto; }
+  table.calc td, table.calc th { min-width: 4.5rem; }
+  .sidebar-bottom strong, .sidebar-bottom small { display: block; max-width: 11rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .toast span { overflow-wrap: anywhere; }
+  .map-popup { max-height: min(60%, 26rem); overflow-y: auto; }
+  .place-results button { overflow-wrap: anywhere; }
+  .wizard-actions > span { flex: 1 1 14rem; min-width: 0; }
+  .fields > label, .fields > div { min-width: 0; }
+
+  /* ── Moderación ── */
+  .mod-open { @apply w-fit rounded-lg px-2.5 py-1 text-xs font-semibold underline underline-offset-2; color: #4C646C; }
+  .mod-open:hover { background: #E4E9E2; }
+  .mod-open.danger { color: #8A2C1F; }
+  .mod-form { @apply grid gap-2 rounded-xl p-3; background: #F1F3F1; }
+  .mod-note { @apply flex flex-wrap items-center gap-2 rounded-lg px-3 py-2 text-sm; background: #F6EBC9; color: #715124; }
+  .mod-row { @apply mt-1 flex flex-wrap items-center gap-2; }
+  .comment-list { @apply grid gap-3; }
+  .comment-item { @apply grid gap-1.5 rounded-xl p-3; background: #F1F3F1; }
+  .comment-item figure img { @apply max-h-56 w-full rounded-xl object-cover; }
+  .comment-item figcaption { @apply mt-1 text-xs; color: #4C646C; }
+  .is-hidden { opacity: .6; }
+  .timeline li.is-hidden p { text-decoration: line-through; }
+
+  .hww { @apply mt-3 grid gap-4 sm:grid-cols-2 xl:grid-cols-4; }
+  .hww > div { @apply min-w-0 rounded-xl p-3; background: #F1F3F1; }
+  .hww strong { @apply block text-xs font-bold uppercase tracking-wide; color: #4C646C; }
+  .hww p { @apply mt-1 text-sm; }
+  .chip.urgency-alta { background: #FBE9E7; color: #8A2C1F; }
+  .chip.urgency-media { background: #F6EBC9; color: #715124; }
+  .chip.urgency-baja { background: #E3EAEC; color: #3F5961; }
+
+  .composer textarea { flex: 1 1 12rem; min-height: 3.5rem; background: #F1F3F1; }
+  .compact-field { min-height: 3.25rem; resize: none; }
+  .fields label > small { font-weight: 400; }
 
 }
 

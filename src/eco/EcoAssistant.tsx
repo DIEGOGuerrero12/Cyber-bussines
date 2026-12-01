@@ -80,7 +80,7 @@ export function EcoAssistant({ category, projectArea, applied, onApply }: Props)
     {plan && <div className="eco-plan">
       <h4>{plan.summary}</h4>
       {plan.diagnosticVisit.needed && <div className="notice"><strong><TriangleAlert size={15} className="inline" /> Visita diagnóstica recomendada.</strong><ul className="plain">{plan.diagnosticVisit.checklist.map(item => <li key={item}>{item}</li>)}</ul></div>}
-      {plan.quantities.length > 0 && <table className="calc"><thead><tr><th>Cálculo</th><th>Resultado</th><th>Fórmula</th></tr></thead><tbody>{plan.quantities.map(item => <tr key={item.label}><td>{item.label}</td><td><strong>{item.value.toLocaleString('es-MX')}</strong> {item.unit}</td><td>{item.formula}</td></tr>)}</tbody></table>}
+      {plan.quantities.length > 0 && <div className="table-wrap"><table className="calc"><thead><tr><th>Cálculo</th><th>Resultado</th><th>Fórmula</th></tr></thead><tbody>{plan.quantities.map(item => <tr key={item.label}><td>{item.label}</td><td><strong>{item.value.toLocaleString('es-MX')}</strong> {item.unit}</td><td>{item.formula}</td></tr>)}</tbody></table></div>}
       {plan.species.length > 0 && <div><strong>Especies del catálogo</strong><ul className="plain">{plan.species.map(item => <li key={item.id}>{item.plants} × {item.common} <em>({item.scientific})</em> · {Math.round(item.share * 100)}% — {item.note}</li>)}</ul></div>}
       {plan.pending.length > 0 && <div className="notice"><strong>Datos pendientes</strong><ul className="plain">{plan.pending.map(item => <li key={item}>{item}</li>)}</ul></div>}
 

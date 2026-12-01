@@ -32,7 +32,7 @@ async function signUp(label, role, organization = '') {
 }
 
 const tomorrow = new Date(Date.now() + 864e5).toISOString().slice(0, 10)
-const yesterday = new Date(Date.now() - 864e5).toISOString().slice(0, 10)
+const yesterday = new Date(Date.now() - 2 * 864e5).toISOString().slice(0, 10)
 const base = { category: 'Limpieza', town: 'Tulancingo de Bravo', event_date: tomorrow, event_time: '09:00', capacity: 1 }
 const inside = { lat: 20.0833, lng: -98.3633 }
 

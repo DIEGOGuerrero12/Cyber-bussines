@@ -84,11 +84,11 @@ export function CreateProject({ me, notify, onCreated }: { me: Profile; notify: 
   }
   return <div className="wizard"><a href="#/proyectos" className="icon-line mb-4"><ArrowLeft size={16} />Volver a proyectos</a><div className="section-heading"><div><span className="eyebrow">Nuevo proyecto</span><h1>Crear proyecto</h1><p>El proyecto es el lugar y el objetivo que se mantienen en el tiempo. Después agregarás sus jornadas.</p></div></div>
     <form className="card wizard-form" onSubmit={submit}><div className="fields">
-      <label className="wide">Nombre del proyecto<input value={draft.title} onChange={e => set('title', e.target.value)} required minLength={3} maxLength={140} placeholder="Ej. Recuperación del Bosque de La Lagunilla" /></label>
+      <label className="wide">Nombre del proyecto<input value={draft.title} onChange={e => set('title', e.target.value)} required minLength={3} maxLength={140} placeholder="Ej. Bosque de La Lagunilla" /></label>
       <label>Tipo de proyecto<select value={draft.category} onChange={e => set('category', e.target.value)}>{categories.map(item => <option key={item}>{item}</option>)}</select></label>
       <label>Municipio<select value={draft.town} onChange={e => set('town', e.target.value)} required><option value="">Selecciona…</option>{municipalities.map(item => <option key={item}>{item}</option>)}</select></label>
-      <label className="wide">Nombre del sitio<input value={draft.siteLabel} onChange={e => set('siteLabel', e.target.value)} maxLength={160} placeholder="Ej. Ladera norte del bosque" /></label>
-      <label className="wide">Objetivo<input value={draft.goal} onChange={e => set('goal', e.target.value)} placeholder="Ej. Establecer y mantener 200 ejemplares nativos" /></label>
+      <label className="wide">Nombre del sitio<input value={draft.siteLabel} onChange={e => set('siteLabel', e.target.value)} maxLength={160} placeholder="Ej. Ladera norte" /></label>
+      <label className="wide">Objetivo<input value={draft.goal} onChange={e => set('goal', e.target.value)} placeholder="Ej. 200 ejemplares nativos" /></label>
       <label className="wide">Descripción<textarea value={draft.description} onChange={e => set('description', e.target.value)} /></label>
       {draft.category === 'Reforestación' && <label>Meta de ejemplares<input type="number" min="0" value={draft.goalPlants} onChange={e => set('goalPlants', e.target.value)} /></label>}
       <label>Meta de superficie (m²)<input type="number" min="0" value={draft.goalArea} onChange={e => set('goalArea', e.target.value)} /></label>
@@ -195,14 +195,14 @@ function MeasurementForm({ project, plots, events, me, notify, onSaved }: { proj
   return <form className="results-form" onSubmit={submit}><h3>Registrar medición</h3><p className="muted">Queda como «reportada» hasta que un administrador la verifique.</p>
     <div className="fields">
       <label>Tipo de medición<select value={f.kind} onChange={e => set('kind', e.target.value)}>{Object.entries(kindLabel).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
-      <label>Lote o zona<input list="plots" value={f.plot} onChange={e => set('plot', e.target.value)} maxLength={80} placeholder="Ej. Ladera norte · lote A" /><datalist id="plots">{plots.map(p => <option key={p.id} value={p.name} />)}</datalist></label>
+      <label>Lote o zona<input list="plots" value={f.plot} onChange={e => set('plot', e.target.value)} maxLength={80} placeholder="Ej. Lote A" /><datalist id="plots">{plots.map(p => <option key={p.id} value={p.name} />)}</datalist></label>
       <label>Fecha de la visita<input type="date" max={today()} value={f.date} onChange={e => set('date', e.target.value)} required /></label>
       <label>Jornada (opcional)<select value={f.eventId} onChange={e => set('eventId', e.target.value)}><option value="">Sin jornada</option>{events.map(e => <option key={e.id} value={e.id}>{e.title} · {e.date}</option>)}</select></label>
       {f.kind === 'plantacion' && <><label>Ejemplares plantados<input type="number" min="0" value={f.planted} onChange={e => set('planted', e.target.value)} /></label><label>Superficie (m²)<input type="number" min="0" step="any" value={f.area} onChange={e => set('area', e.target.value)} /></label></>}
       {f.kind === 'revision' && <><label>Ejemplares revisados<input type="number" min="0" value={f.reviewed} onChange={e => set('reviewed', e.target.value)} /></label><label>Encontrados vivos<input type="number" min="0" value={f.alive} onChange={e => set('alive', e.target.value)} /></label><label>Repuestos en la visita<input type="number" min="0" value={f.replaced} onChange={e => set('replaced', e.target.value)} /></label></>}
       {f.kind === 'residuos' && <label>Residuos (kg)<input type="number" min="0" step="any" value={f.waste} onChange={e => set('waste', e.target.value)} /></label>}
       {f.kind === 'superficie' && <label>Superficie intervenida (m²)<input type="number" min="0" step="any" value={f.area} onChange={e => set('area', e.target.value)} /></label>}
-      <label className="wide">Método de medición<input value={f.method} onChange={e => set('method', e.target.value)} maxLength={200} placeholder="Ej. Conteo total · Muestra de 50 ejemplares al azar · Báscula" /></label>
+      <label className="wide">Método de medición<input value={f.method} onChange={e => set('method', e.target.value)} maxLength={200} placeholder="Ej. Conteo total o muestra" /></label>
       <label>Acción necesaria<select value={f.action} onChange={e => set('action', e.target.value)}>{Object.entries(actionLabel).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
       <label>Condición observada<input value={f.condition} onChange={e => set('condition', e.target.value)} maxLength={200} placeholder="Viva, muerta o sin evaluar…" /></label>
       <label className="wide">Notas<textarea value={f.notes} onChange={e => set('notes', e.target.value)} /></label>

@@ -10,9 +10,10 @@ import * as api from './lib/api'
 import type { Profile } from './lib/api'
 import * as needsApi from './lib/needsApi'
 import type { Need, NeedOffer, NeedUpdate } from './lib/needsApi'
-import { coverage, distanceKm, headline, kindLabel, primaryAction, statusHelp, statusLabel, supportKinds } from './lib/needs'
-import type { SupportKind } from './lib/needs'
-import { DemoBadge, ErrorState, EventCard, Loading, go, linkToEvent, timeAgo } from './ui'
+import { byUrgency, coverage, distanceKm, headline, kindLabel, primaryAction, reportKinds, statusHelp, statusLabel, supportKinds, topicLabel, topics, urgencyLabel } from './lib/needs'
+import type { ReportKind, SupportKind, Topic, Urgency } from './lib/needs'
+import { DemoBadge, ErrorState, EventCard, Loading, ModerationBar, go, linkToEvent, timeAgo } from './ui'
+import * as mod from './lib/moderation'
 
 type Notify = (text: string, kind?: 'ok' | 'error') => void
 const failure = (problem: unknown) => problem instanceof Error ? problem.message : 'Ocurrió un error inesperado.'
@@ -31,6 +32,7 @@ export function NeedCard({ need, events, featured = false }: { need: Need; event
     <div className="need-body">
       <h3>{need.title}</h3>
       <p className="icon-line muted"><MapPin size={15} />{need.town} · Reporte ciudadano</p>
+      <p className="chips"><span className="chip">{topicLabel(need.topic)}</span><span className={'chip urgency-' + need.urgency}>{need.neededBy ? 'Para el ' + longDate(need.neededBy) : urgencyLabel[need.urgency]}</span></p>
       <blockquote>«{need.description.length > 150 ? need.description.slice(0, 147) + '…' : need.description}»</blockquote>
       {summary && <p className="coverage-line">{summary}</p>}
       <div className="flex flex-wrap gap-2"><a className={'button ' + (action.kind === 'wait' ? 'outline' : 'primary')} href={href}>{action.label}</a>{action.kind !== 'wait' && <a className="button outline" href={'#/necesidad/' + need.folio}>Ver seguimiento</a>}</div>
@@ -43,14 +45,18 @@ export function NeedsBoard({ needs, events, me, state, retry }: { needs: Need[];
   const [town, setTown] = useState('')
   const [kind, setKind] = useState('')
   const [status, setStatus] = useState('')
+  const [topic, setTopic] = useState('')
+  const [urgency, setUrgency] = useState('')
   const open = needs.filter(need => !['pendiente', 'rechazada'].includes(need.status))
-  const shown = open.filter(need => (!town || need.town === town) && (!kind || need.items.some(item => item.kind === kind)) && (!status || need.status === status))
+  const shown = [...open].sort(byUrgency).filter(need => (!town || need.town === town) && (!kind || need.items.some(item => item.kind === kind)) && (!status || need.status === status) && (!topic || need.topic === topic) && (!urgency || need.urgency === urgency))
   const org = api.isOrg(me)
-  return <><div className="section-heading"><div><h1>{org ? 'Necesidades de la comunidad' : 'Necesidades ambientales'}</h1><p>{org ? 'Reportes ciudadanos que esperan apoyo. Ofrece lo que puedas aportar.' : 'Lo que vecinas y vecinos han detectado, y cómo va su atención.'}</p></div><a className="button primary" href="#/reportar"><Megaphone size={16} />Reportar una necesidad</a></div>
+  return <><div className="section-heading"><div><span className="eyebrow">Caja de sugerencias</span><h1>{org ? 'Necesidades de la comunidad' : 'Necesidades ambientales'}</h1><p>{org ? 'Reportes ciudadanos que esperan apoyo. Ofrece lo que puedas aportar.' : 'Lo que vecinas y vecinos han detectado, y cómo va su atención.'}</p></div><a className="button primary" href="#/reportar"><Megaphone size={16} />Reportar una necesidad</a></div>
     <div className="card filters mb-5"><select aria-label="Municipio" value={town} onChange={e => setTown(e.target.value)}><option value="">Municipio</option>{Array.from(new Set(open.map(need => need.town))).sort().map(item => <option key={item}>{item}</option>)}</select>
       <select aria-label="Tipo de apoyo" value={kind} onChange={e => setKind(e.target.value)}><option value="">Tipo de apoyo</option>{supportKinds.map(item => <option key={item} value={item}>{kindLabel[item]}</option>)}</select>
       <select aria-label="Estado" value={status} onChange={e => setStatus(e.target.value)}><option value="">Estado</option>{(['buscando', 'ofrecido', 'programada', 'resultado', 'atendido'] as const).map(item => <option key={item} value={item}>{statusLabel[item]}</option>)}</select>
-      {(town || kind || status) && <button className="button outline" onClick={() => { setTown(''); setKind(''); setStatus('') }}>Limpiar</button>}</div>
+      <select aria-label="Tema" value={topic} onChange={e => setTopic(e.target.value)}><option value="">Tema</option>{topics.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select>
+      <select aria-label="Urgencia" value={urgency} onChange={e => setUrgency(e.target.value)}><option value="">Urgencia</option>{(Object.keys(urgencyLabel) as Urgency[]).map(value => <option key={value} value={value}>{urgencyLabel[value]}</option>)}</select>
+      {(town || kind || status || topic || urgency) && <button className="button outline" onClick={() => { setTown(''); setKind(''); setStatus(''); setTopic(''); setUrgency('') }}>Limpiar</button>}</div>
     {state === 'loading' ? <Loading text="Cargando reportes…" /> : state === 'error' ? <ErrorState text="No pudimos cargar los reportes." retry={retry} /> : <>
       <p className="results">{shown.length} {shown.length === 1 ? 'reporte' : 'reportes'}</p><div className="event-grid">{shown.map(need => <NeedCard key={need.id} need={need} events={events} />)}</div>
       {!shown.length && <p className="card panel">No hay reportes con esos filtros. <a className="link" href="#/reportar">Reporta una necesidad</a>.</p>}</>}</>
@@ -61,7 +67,7 @@ type ItemDraft = { on: boolean; qty: string; label: string }
 const blankItems = (): Record<SupportKind, ItemDraft> => Object.fromEntries(supportKinds.map(kind => [kind, { on: false, qty: '', label: '' }])) as Record<SupportKind, ItemDraft>
 
 export function ReportNeed({ me, needs, start, notify, onCreated }: { me: Profile; needs: Need[]; start?: { lat: number; lng: number }; notify: Notify; onCreated: () => Promise<void> }) {
-  const [f, setF] = useState({ title: '', description: '', town: '', location: '', caption: '' })
+  const [f, setF] = useState({ title: '', description: '', town: '', location: '', caption: '', kind: 'aviso' as ReportKind, topic: 'residuos' as Topic, urgency: 'media' as Urgency, neededBy: '', contact: '' })
   const [point, setPoint] = useState<{ lat: number; lng: number } | null>(start ?? null)
   const [items, setItems] = useState(blankItems)
   const [file, setFile] = useState<File | null>(null)
@@ -84,15 +90,16 @@ export function ReportNeed({ me, needs, start, notify, onCreated }: { me: Profil
     if (!chosen.length) { setError('Elige qué apoyo crees que hace falta (o «Necesito orientación»).'); return }
     if (chosen.some(kind => items[kind].qty !== '' && (!Number.isInteger(Number(items[kind].qty)) || Number(items[kind].qty) < 1))) { setError('Las cantidades deben ser números enteros mayores a 0.'); return }
     if (file && (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 2 * 1024 * 1024)) { setError('La fotografía debe ser JPG, PNG o WebP menor de 2 MB.'); return }
+    if (f.neededBy && f.neededBy < today()) { setError('La fecha en que hace falta el apoyo no puede estar en el pasado.'); return }
     setBusy(true); setError('')
     try {
       const photoUrl = file ? await api.uploadImage(file, me.id) : ''
-      const folio = await needsApi.createNeed({ title: f.title.trim(), description: f.description.trim(), town: f.town, location: f.location.trim(), lat: point.lat, lng: point.lng, photoUrl, photoCaption: f.caption.trim(), items: chosen.map(kind => ({ kind, qty: items[kind].qty === '' ? null : Number(items[kind].qty), label: items[kind].label.trim() })) }, me.id)
+      const folio = await needsApi.createNeed({ kind: f.kind, topic: f.topic, urgency: f.urgency, neededBy: f.neededBy, contact: f.contact.trim(), title: f.title.trim(), description: f.description.trim(), town: f.town, location: f.location.trim(), lat: point.lat, lng: point.lng, photoUrl, photoCaption: f.caption.trim(), items: chosen.map(kind => ({ kind, qty: items[kind].qty === '' ? null : Number(items[kind].qty), label: items[kind].label.trim() })) }, me.id)
       await onCreated(); notify('Reporte enviado. Guarda tu folio: ' + folio); go('/necesidad/' + folio)
     } catch (problem) { setError(failure(problem)); setBusy(false) }
   }
   return <div className="wizard"><a href="#/necesidades" className="icon-line mb-4"><ArrowLeft size={16} />Volver a necesidades</a>
-    <div className="section-heading"><div><span className="eyebrow">Reporte ciudadano</span><h1>Reportar una necesidad ambiental</h1><p>Tres preguntas cortas. Recibirás un folio y un enlace para ver qué pasó con tu reporte.</p></div></div>
+    <div className="section-heading"><div><span className="eyebrow">Caja de sugerencias</span><h1>Reportar una necesidad ambiental</h1><p>Tres preguntas cortas. Recibirás un folio y un enlace para ver qué pasó con tu reporte.</p></div></div>
     <form className="card wizard-form" onSubmit={submit}>
       <h2>1. ¿Dónde ocurre?</h2>
       <div className="fields"><label>Municipio<select value={f.town} onChange={e => set('town', e.target.value)} required><option value="">Selecciona…</option>{municipalities.map(item => <option key={item}>{item}</option>)}</select></label>
@@ -101,24 +108,30 @@ export function ReportNeed({ me, needs, start, notify, onCreated }: { me: Profil
       {nearby.length > 0 && <div className="notice"><strong>Ya hay reportes cerca de ese punto.</strong> Si es el mismo problema, súmate en lugar de crear otro:
         <ul className="plain mt-2">{nearby.map(need => <li key={need.id} className="flex flex-wrap items-center justify-between gap-2"><span><a className="link" href={'#/necesidad/' + need.folio}>{need.title}</a> · {need.supports} {need.supports === 1 ? 'persona lo observó' : 'personas lo observaron'}</span><button type="button" className="button outline" disabled={mine.has(need.id) || need.supportedByMe} onClick={() => void alsoSeen(need)}>{mine.has(need.id) || need.supportedByMe ? 'Ya lo sumaste' : 'También lo observé'}</button></li>)}</ul></div>}
       <h2 className="mt-6">2. ¿Qué está pasando?</h2>
-      <div className="fields"><label className="wide">Título corto<input value={f.title} onChange={e => set('title', e.target.value)} maxLength={140} placeholder="Ej. Residuos acumulados junto al acceso al parque" required /></label>
+      <div className="fields"><div className="wide" role="radiogroup" aria-label="Tipo de reporte"><strong className="text-sm">Tipo de reporte</strong><div className="intent-chips mt-2">{reportKinds.map(([value, label]) => <button type="button" role="radio" aria-checked={f.kind === value} key={value} className={'chip-button ' + (f.kind === value ? 'on' : '')} onClick={() => setF(previous => ({ ...previous, kind: value }))}>{label}</button>)}</div></div>
+        <label>Tema<select value={f.topic} onChange={e => setF(previous => ({ ...previous, topic: e.target.value as Topic }))}>{topics.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label><label className="wide">Título corto<input value={f.title} onChange={e => set('title', e.target.value)} maxLength={140} placeholder="Ej. Basura en el parque" required /></label>
         <label className="wide">Descripción<textarea value={f.description} onChange={e => set('description', e.target.value)} maxLength={1500} placeholder="Cuenta lo que observas y desde cuándo. Si puedes, propón cómo ayudar." required /></label>
         <label>Fotografía (opcional)<input type="file" accept="image/jpeg,image/png,image/webp" onChange={e => setFile(e.target.files?.[0] ?? null)} /></label>
         <label>¿Qué muestra la foto?<input value={f.caption} onChange={e => set('caption', e.target.value)} maxLength={200} placeholder="Fecha y qué se ve" /></label></div>
       <h2 className="mt-6">3. ¿Qué apoyo crees que hace falta?</h2>
       <div className="grid gap-2">{supportKinds.map(kind => <div key={kind} className={'item-row ' + (items[kind].on ? 'on' : '')}>
         <label className="check"><input type="checkbox" checked={items[kind].on} onChange={e => setItems({ ...items, [kind]: { ...items[kind], on: e.target.checked } })} />{kindLabel[kind]}</label>
-        {items[kind].on && kind !== 'orientacion' && <><input type="number" min="1" aria-label={'Cantidad de ' + kindLabel[kind]} placeholder="Cantidad (opcional)" value={items[kind].qty} onChange={e => setItems({ ...items, [kind]: { ...items[kind], qty: e.target.value } })} /><input aria-label={'Detalle de ' + kindLabel[kind]} placeholder="Detalle (ej. costales, camioneta)" maxLength={80} value={items[kind].label} onChange={e => setItems({ ...items, [kind]: { ...items[kind], label: e.target.value } })} /></>}</div>)}</div>
+        {items[kind].on && kind !== 'orientacion' && <><input type="number" min="1" aria-label={'Cantidad de ' + kindLabel[kind]} placeholder="Cantidad" value={items[kind].qty} onChange={e => setItems({ ...items, [kind]: { ...items[kind], qty: e.target.value } })} /><input aria-label={'Detalle de ' + kindLabel[kind]} placeholder="Detalle (ej. costales)" maxLength={80} value={items[kind].label} onChange={e => setItems({ ...items, [kind]: { ...items[kind], label: e.target.value } })} /></>}</div>)}</div>
+      <h2 className="mt-6">4. ¿Para cuándo y cómo te contactamos?</h2>
+      <div className="fields"><label>¿Para cuándo hace falta el apoyo?<input type="date" min={today()} value={f.neededBy} onChange={e => set('neededBy', e.target.value)} /></label>
+        <label>Urgencia<select value={f.urgency} onChange={e => setF(previous => ({ ...previous, urgency: e.target.value as Urgency }))}>{(Object.keys(urgencyLabel) as Urgency[]).map(value => <option key={value} value={value}>{urgencyLabel[value]}</option>)}</select></label>
+        <label className="wide">¿Cómo te contactamos? (opcional)<input value={f.contact} onChange={e => set('contact', e.target.value)} maxLength={200} placeholder="Teléfono, WhatsApp o correo" /><small className="muted">Solo lo verán el administrador y la organización que coordine la atención.</small></label></div>
+      <p className="notice mt-4">Tu nombre aparecerá en el reporte para que la comunidad sepa quién lo hizo.</p>
       {error && <p className="notice error mt-4" role="alert">{error}</p>}
       <div className="wizard-actions"><span className="muted">Un administrador revisa el reporte antes de publicarlo.</span><button className="button primary" disabled={busy}>{busy ? 'Enviando…' : 'Enviar reporte'}</button></div>
     </form></div>
 }
 
 /* ───────────── Línea de tiempo ───────────── */
-function Timeline({ updates }: { updates: NeedUpdate[] | null }) {
+function Timeline({ updates, canModerate, onChange }: { updates: NeedUpdate[] | null; canModerate: boolean; onChange: () => void | Promise<void> }) {
   if (!updates) return <Loading />
-  return <ol className="timeline">{updates.map(item => <li key={item.id} className={'tl-' + item.kind}><time dateTime={item.createdAt}>{new Date(item.createdAt).toLocaleDateString('es-MX', { day: 'numeric', month: 'short', year: 'numeric' })}</time>
-    <p>{item.note}</p>{item.actorName && item.kind !== 'estado' && <small>{item.actorName}</small>}{item.evidenceUrl && <img src={item.evidenceUrl} alt="Evidencia del resultado" loading="lazy" />}</li>)}
+  return <ol className="timeline">{updates.map(item => <li key={item.id} className={'tl-' + item.kind + (item.hidden ? ' is-hidden' : '')}><time dateTime={item.createdAt}>{new Date(item.createdAt).toLocaleDateString('es-MX', { day: 'numeric', month: 'short', year: 'numeric' })}</time>
+    <p className="break-words">{item.note}</p>{item.hidden && <small>Oculto: {item.hiddenReason}</small>}{canModerate && item.kind === 'comentario' && <ModerationBar hidden={item.hidden} reason={item.hiddenReason} onHide={reason => mod.setHidden('need_updates', item.id, true, reason).then(onChange)} onShow={() => mod.setHidden('need_updates', item.id, false).then(onChange)} label="Ocultar comentario" />}{item.actorName && item.kind !== 'estado' && <small>{item.actorName}</small>}{item.evidenceUrl && <img src={item.evidenceUrl} alt="Evidencia del resultado" loading="lazy" />}</li>)}
     {!updates.length && <li><p className="muted">Todavía no hay movimientos.</p></li>}</ol>
 }
 
@@ -129,9 +142,10 @@ export function NeedPage({ folio, me, events, notify, reload }: PageProps) {
   const [need, setNeed] = useState<Need | null | undefined>(undefined)
   const [updates, setUpdates] = useState<NeedUpdate[] | null>(null)
   const [failed, setFailed] = useState(false)
+  const [contact, setContact] = useState('')
   const load = useCallback(() => {
     setFailed(false)
-    needsApi.loadNeed(folio, me?.id).then(found => { setNeed(found); if (found) needsApi.loadNeedUpdates(found.id).then(setUpdates).catch(() => setUpdates([])) }).catch(() => setFailed(true))
+    needsApi.loadNeed(folio, me?.id).then(found => { setNeed(found); if (found) { needsApi.loadNeedUpdates(found.id).then(setUpdates).catch(() => setUpdates([])); needsApi.loadNeedContact(found.id).then(setContact).catch(() => setContact('')) } }).catch(() => setFailed(true))
   }, [folio, me?.id])
   useEffect(load, [load])
   const refresh = async () => { load(); await reload() }
@@ -152,15 +166,22 @@ export function NeedPage({ folio, me, events, notify, reload }: PageProps) {
   const coordinatorOffers = need.offers.filter(offer => offer.mode === 'coordinar' && offer.status === 'propuesta')
 
   return <><a href="#/necesidades" className="icon-line mb-4"><ArrowLeft size={16} />Todas las necesidades</a>
-    <div className="card panel project-head"><div className="flex flex-wrap items-center gap-2"><StatusPill status={need.status} />{need.isDemo && <DemoBadge />}<span className="badge">Folio {need.folio}</span></div>
+    <div className="card panel project-head"><div className="flex flex-wrap items-center gap-2"><StatusPill status={need.status} />{need.isDemo && <DemoBadge />}<span className="badge">Folio {need.folio}</span><span className="badge">{reportKinds.find(([value]) => value === need.kind)?.[1]}</span><span className="badge">{topicLabel(need.topic)}</span><span className={'badge chip urgency-' + need.urgency}>{urgencyLabel[need.urgency]}</span></div>
       <h1>{need.title}</h1><p className="icon-line muted"><MapPin size={15} />{need.location ? need.location + ', ' : ''}{need.town}, Hidalgo · Reporte de {need.reporterName} · {timeAgo(need.createdAt)}</p>
       <p className="notice">{statusHelp[need.status]}{need.status === 'rechazada' && need.reviewNote ? ' Motivo: ' + need.reviewNote : ''}</p>
       <p>{need.description}</p>{need.photoUrl && <figure><img className="evidence-photo" src={photo(need.photoUrl)} alt={need.photoCaption || 'Fotografía del reporte'} /><figcaption className="muted">{need.photoCaption}</figcaption></figure>}
+      {need.photoUrl && (coordinator || admin) && <ModerationBar hidden={false} label="Quitar fotografía" confirmLabel="Quitar fotografía" onHide={reason => mod.removeNeedPhoto(need.id, reason).then(refresh)} />}
+      {!need.photoUrl && need.photoRemovedReason && <p className="notice">Se quitó la fotografía de este reporte: {need.photoRemovedReason}</p>}
       <div className="flex flex-wrap gap-2">{liveEvent && <a className="button primary" href={linkToEvent(liveEvent)}><Users size={16} />Inscribirme · {longDate(liveEvent.date)}</a>}
         {me && !reporter && need.status !== 'pendiente' && need.status !== 'rechazada' && <button className="button outline" aria-pressed={need.supportedByMe} onClick={() => void run(() => needsApi.supportNeed(need.id, me.id, !need.supportedByMe))}><Eye size={16} />{need.supportedByMe ? 'Ya lo observaste' : 'También lo observé'} · {need.supports}</button>}
         {!me && <a className="button outline" href={'#/acceso'}>Inicia sesión para participar</a>}
         <a className="button outline" target="_blank" rel="noopener noreferrer" href={streetViewUrl(need.lat, need.lng)}><Eye size={16} />Street View</a></div></div>
 
+    <section className="card panel mt-5"><h2>Cómo, cuándo y dónde apoyar</h2><div className="hww">
+      <div><strong>Cómo</strong><p>{headline(need.items, need.offers) || 'No se indicó un apoyo específico.'}</p></div>
+      <div><strong>Cuándo</strong><p>{need.neededBy ? 'Hace falta para el ' + longDate(need.neededBy) : urgencyLabel[need.urgency]}{need.neededBy ? ' · ' + urgencyLabel[need.urgency] : ''}</p></div>
+      <div><strong>Dónde</strong><p>{need.location ? need.location + ', ' : ''}{need.town}</p><p className="flex flex-wrap gap-x-3"><a className="link" target="_blank" rel="noopener noreferrer" href={`https://www.openstreetmap.org/directions?to=${need.lat}%2C${need.lng}`}>Cómo llegar</a><a className="link" target="_blank" rel="noopener noreferrer" href={streetViewUrl(need.lat, need.lng)}>Street View</a></p></div>
+      <div><strong>Contacto</strong><p>{contact || 'Se comparte solo con quien coordine la atención.'}</p></div></div></section>
     <div className="detail-layout mt-5"><div className="grid gap-5">
       <section className="card panel"><h2>Apoyo que hace falta</h2>
         {need.items.length ? <div className="grid gap-2 mt-3">{covers.map((cover, index) => <div key={need.items[index].id} className={'cover-row ' + (cover.done ? 'done' : '')}><div><strong>{kindLabel[cover.kind]}{need.items[index].label ? ' · ' + need.items[index].label : ''}</strong><small>{cover.qty != null ? `${cover.accepted} de ${cover.qty} confirmados` : cover.done ? 'Confirmado' : 'Sin confirmar'}{cover.proposed ? ` · ${cover.proposed} en propuesta` : ''}</small></div>{cover.qty != null && <progress max={cover.qty} value={Math.min(cover.accepted, cover.qty)} aria-label="Apoyo confirmado" />}{cover.done ? <span className="badge verified"><Check size={13} />Confirmado</span> : <span className="badge">Pendiente</span>}</div>)}</div> : <p className="muted mt-2">La persona que reportó no indicó apoyo específico.</p>}
@@ -185,7 +206,7 @@ export function NeedPage({ folio, me, events, notify, reload }: PageProps) {
         {need.status === 'resultado' && <p className="muted mt-2">¿El problema persiste? Cuéntalo en un comentario abajo.</p>}</section>}
     </div>
     <aside className="grid gap-5 content-start">
-      <section className="card panel"><h2>Seguimiento</h2><div className="mt-3"><Timeline updates={updates} /></div>
+      <section className="card panel"><h2>Seguimiento</h2><div className="mt-3"><Timeline updates={updates} canModerate={coordinator || admin} onChange={refresh} /></div>
         {me && need.status !== 'pendiente' && need.status !== 'rechazada' && <CommentForm need={need} me={me} notify={notify} onDone={refresh} />}</section>
       <section className="card panel"><h2>Ubicación</h2><MapView className="map-board location-board mt-3" label={'Ubicación de ' + need.title} point={{ lat: need.lat, lng: need.lng }} /></section>
     </aside></div></>
@@ -220,7 +241,7 @@ function OfferForm({ need, me, notify, onDone, cta }: { need: Need; me: Profile;
     <div className="fields"><label className="wide">¿Cómo puedes ayudar?<select value={f.mode} onChange={e => setF({ ...f, mode: e.target.value as 'coordinar' | 'aportar' })}><option value="aportar">Puedo aportar una parte</option><option value="coordinar">Puedo coordinar la atención</option></select></label>
       <label>Tipo de apoyo<select value={f.kind} onChange={e => setF({ ...f, kind: e.target.value as SupportKind })}>{supportKinds.map(kind => <option key={kind} value={kind}>{kindLabel[kind]}</option>)}</select></label>
       <label>Cantidad<input type="number" min="1" value={f.quantity} onChange={e => setF({ ...f, quantity: e.target.value })} placeholder="Ej. 20" /></label>
-      <label className="wide">¿Qué ofreces?<input value={f.description} onChange={e => setF({ ...f, description: e.target.value })} maxLength={500} placeholder="Ej. Prestamos una camioneta el sábado por la mañana" /></label>
+      <label className="wide">¿Qué ofreces?<input value={f.description} onChange={e => setF({ ...f, description: e.target.value })} maxLength={500} placeholder="Ej. Camioneta el sábado" /></label>
       <label>Para la fecha<input type="date" min={today()} value={f.dueOn} onChange={e => setF({ ...f, dueOn: e.target.value })} /></label></div>
     {error && <p className="notice error" role="alert">{error}</p>}<div className="flex gap-2"><button className="button primary" disabled={busy}>{busy ? 'Enviando…' : 'Enviar propuesta'}</button><button type="button" className="button outline" onClick={() => setOpen(false)}>Cancelar</button></div></form>
 }

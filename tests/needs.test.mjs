@@ -38,3 +38,18 @@ test('distancia entre puntos para detectar reportes cercanos', () => {
   assert.ok(distanceKm({ lat: 20.0868, lng: -98.3702 }, { lat: 20.0870, lng: -98.3705 }) < 0.1)
   assert.ok(distanceKm({ lat: 20.0868, lng: -98.3702 }, { lat: 20.1228, lng: -98.7362 }) > 30)
 })
+
+import { byUrgency, topicLabel, urgencyLabel } from '../src/lib/needs.ts'
+test('el tablero ordena lo urgente primero y, a igual urgencia, la fecha más cercana', () => {
+  const list = [
+    { id: 'a', urgency: 'baja', neededBy: '' },
+    { id: 'b', urgency: 'media', neededBy: '2027-03-01' },
+    { id: 'c', urgency: 'alta', neededBy: '2027-05-01' },
+    { id: 'd', urgency: 'alta', neededBy: '2027-04-01' },
+    { id: 'e', urgency: 'media', neededBy: '' },
+  ].sort(byUrgency).map(item => item.id)
+  assert.deepEqual(list, ['d', 'c', 'b', 'e', 'a'])
+  assert.equal(topicLabel('bosque'), 'Bosque y árboles')
+  assert.equal(topicLabel('inexistente'), 'Otro')
+  assert.equal(urgencyLabel.alta, 'Urgente')
+})

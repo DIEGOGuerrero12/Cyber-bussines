@@ -15,7 +15,7 @@ export const isAdmin = (profile: Profile | null) => profile?.role === 'Administr
 
 export type LogEntry = { id: string; note: string; createdAt: string; author: string }
 export type PostKind = 'pregunta' | 'propuesta' | 'apoyo'
-export type Post = { id: string; authorId: string; name: string; meta: string; text: string; createdAt: string; likes: number; liked: boolean; kind: PostKind; town: string; projectId: string | null; status: 'abierta' | 'cerrada'; comments: { id: string; name: string; text: string; authorId: string; likes: number; liked: boolean }[] }
+export type Post = { id: string; authorId: string; name: string; meta: string; text: string; createdAt: string; likes: number; liked: boolean; kind: PostKind; town: string; projectId: string | null; status: 'abierta' | 'cerrada'; hidden: boolean; hiddenReason: string; comments: { id: string; name: string; text: string; authorId: string; likes: number; liked: boolean; hidden: boolean; hiddenReason: string }[] }
 export type Stats = { planted: number; reviewed: number; alive: number; area: number; waste: number; events: number; people: number; enrollments: number; confirmed: number; projectsCurrent: number }
 
 export type Project = { id: string; ownerId: string | null; title: string; category: string; description: string; goal: string; town: string; siteLabel: string; lat: number; lng: number; goalPlants: number | null; goalArea: number | null; isDemo: boolean; ownerName: string; ownerStatus: OrgStatus | null }
@@ -260,7 +260,7 @@ export async function reviewMeasurement(id: string, status: MeasureStatus, note:
 /* ───────────── Comunidad ───────────── */
 export async function loadPosts(userId?: string, postId?: string): Promise<Post[]> {
   const query = supabase.from('posts')
-    .select('id, author_id, body, created_at, kind, town, project_id, status, profiles!posts_author_id_fkey(full_name, role, organization), post_likes(user_id), post_comments(id, author_id, body, created_at, profiles!post_comments_author_id_fkey(full_name), comment_likes(user_id))')
+    .select('id, author_id, body, created_at, kind, town, project_id, status, hidden, hidden_reason, profiles!posts_author_id_fkey(full_name, role, organization), post_likes(user_id), post_comments(id, author_id, body, created_at, hidden, hidden_reason, profiles!post_comments_author_id_fkey(full_name), comment_likes(user_id))')
     .order('created_at', { ascending: false }).limit(50)
   const { data, error } = await (postId ? query.eq('id', postId) : query)
   fail(error)
@@ -268,8 +268,8 @@ export async function loadPosts(userId?: string, postId?: string): Promise<Post[
     id: row.id, authorId: row.author_id, name: row.profiles?.full_name || 'Persona de la comunidad',
     meta: [fromDb[row.profiles?.role] ?? 'Ciudadano', row.profiles?.organization].filter(Boolean).join(' · '), text: row.body, createdAt: row.created_at,
     likes: row.post_likes.length, liked: Boolean(userId && row.post_likes.some((like: any) => like.user_id === userId)),
-    kind: row.kind, town: str(row.town), projectId: row.project_id, status: row.status,
-    comments: [...row.post_comments].sort((a: any, b: any) => a.created_at.localeCompare(b.created_at)).map((c: any) => ({ id: c.id, authorId: c.author_id, name: c.profiles?.full_name ?? '', text: c.body, likes: c.comment_likes.length, liked: c.comment_likes.some((like: { user_id: string }) => like.user_id === userId) })),
+    kind: row.kind, town: str(row.town), projectId: row.project_id, status: row.status, hidden: Boolean(row.hidden), hiddenReason: str(row.hidden_reason),
+    comments: [...row.post_comments].sort((a: any, b: any) => a.created_at.localeCompare(b.created_at)).map((c: any) => ({ id: c.id, authorId: c.author_id, name: c.profiles?.full_name ?? '', text: c.body, likes: c.comment_likes.length, liked: c.comment_likes.some((like: { user_id: string }) => like.user_id === userId), hidden: Boolean(c.hidden), hiddenReason: str(c.hidden_reason) })),
   }))
 }
 export async function addPost(userId: string, input: { body: string; kind: PostKind; town?: string; projectId?: string }) {
