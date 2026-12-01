@@ -8,6 +8,7 @@ import * as extras from './lib/extrasApi'
 import type { EventCertificate, OrgImpact, ReportRecord } from './lib/extrasApi'
 import { beforeAfter, coveragePct, kindText, reportCsv, survivalPct } from './lib/reports'
 import { Category, ErrorState, Loading } from './ui'
+import { ImpactSummary } from './ia/Widgets'
 
 type Notify = (text: string, kind?: 'ok' | 'error') => void
 const failure = (problem: unknown) => problem instanceof Error ? problem.message : 'Ocurrió un error inesperado.'
@@ -30,7 +31,7 @@ function download(name: string, content: string, type = 'text/csv;charset=utf-8'
 export { download }
 
 /* ───────────── Reporte de impacto con folio ───────────── */
-export function ReportPage({ folio }: { folio: string }) {
+export function ReportPage({ folio, signedIn }: { folio: string; signedIn: boolean }) {
   const [record, setRecord] = useState<ReportRecord | null | undefined>(undefined)
   const [failed, setFailed] = useState(false)
   const load = useCallback(() => { setFailed(false); setRecord(undefined); extras.verifyReport(folio).then(setRecord).catch(() => setFailed(true)) }, [folio])
@@ -50,6 +51,7 @@ export function ReportPage({ folio }: { folio: string }) {
         <p className="muted">Folio <strong>{record.folio}</strong> · generado el {longDate(record.created_at.slice(0, 10))}</p></div>
         <figure className="report-qr"><QrImage text={appLink('/reporte/' + record.folio)} label={'Código QR para verificar el reporte ' + record.folio} /><figcaption>Escanea para verificar</figcaption></figure></header>
       {s.project.is_demo && <p className="notice">Proyecto de demostración: sus cifras no cuentan en los indicadores reales.</p>}
+      <ImpactSummary snapshot={s} signedIn={signedIn} />
       <h2>Resultados verificados</h2>
       <div className="detail-tiles"><div className="soft-tile"><p>Ejemplares plantados</p><strong className="tile-value">{num(s.totals.planted)}</strong><small>Meta: {num(s.project.goal_plants)}</small></div>
         <div className="soft-tile"><p>Superficie intervenida</p><strong className="tile-value">{num(s.totals.area_m2)} m²</strong><small>Meta: {num(s.project.goal_area_m2)} m²</small></div>

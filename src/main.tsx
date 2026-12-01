@@ -371,7 +371,7 @@ function App() {
     }} />; break
     case 'comunidad': view = <Community key={path} targetPost={id} targetComment={subpage} posts={communityFeed?.path === path ? communityFeed.posts : null} me={me} stats={stats} projects={projects} reload={refreshPosts} notify={notify} />; break
     case 'admin': view = api.isAdmin(me) ? <AdminPanel notify={notify} needs={needs} onChanged={() => { void refresh(); void refreshExtras() }} /> : forbidden('Esta sección es solo para administradores'); break
-    case 'reporte': view = <ReportPage key={id} folio={id ?? ''} />; break
+    case 'reporte': view = <ReportPage key={id} folio={id ?? ''} signedIn={Boolean(me)} />; break
     case 'organizacion': view = <OrgPage key={id} orgId={id ?? ''} />; break
     case 'checkin': view = <CheckInPage eventId={id ?? ''} code={subpage ?? ''} me={me} />; break
     case 'constancias': { const target = (events ?? []).find(item => item.id === id); view = me && target ? <CertificatesPage event={target} me={me} notify={notify} /> : <div className="card panel"><h1>Jornada no encontrada</h1><a className="button outline mt-3" href="#/mis-eventos">Mis jornadas</a></div>; break }

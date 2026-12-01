@@ -5,6 +5,7 @@ import * as api from './lib/api'
 import type { BreakdownRow, CertificateCheck, PendingMeasurement, Profile, Stats } from './lib/api'
 import { ErrorState, Loading, StatusBadge } from './ui'
 import { StatusPill } from './Needs'
+import { AdminPriority } from './ia/Widgets'
 import type { Need } from './lib/needsApi'
 
 type Notify = (text: string, kind?: 'ok' | 'error') => void
@@ -27,6 +28,7 @@ export function AdminPanel({ notify, onChanged, needs }: { notify: Notify; onCha
   const age = (iso: string) => { const days = Math.floor((Date.now() - new Date(iso).getTime()) / 864e5); return days <= 0 ? 'hoy' : `hace ${days} d` }
   return <><div className="section-heading"><div><h1>Revisión administrativa</h1><p>Aprueba organizaciones y verifica mediciones. Al aprobar una medición, el indicador público se actualiza una sola vez.</p></div></div>
     <section className="card panel mb-5"><h2>Reportes ciudadanos por atender <span className="badge">{needs.filter(n => n.status === 'pendiente' || n.status === 'resultado' || (!n.coordinatorId && n.offers.some(o => o.mode === 'coordinar' && o.status === 'propuesta'))).length}</span></h2>
+      <div className="mt-3"><AdminPriority needs={needs} /></div>
       <div className="grid gap-2 mt-3">{needs.filter(n => n.status === 'pendiente').map(n => <a key={n.id} className="pending-row" href={'#/necesidad/' + n.folio}><StatusPill status={n.status} /><span>Publicar o rechazar: {n.title} · {n.town}</span></a>)}
         {needs.filter(n => !n.coordinatorId && n.offers.some(o => o.mode === 'coordinar' && o.status === 'propuesta')).map(n => <a key={n.id} className="pending-row" href={'#/necesidad/' + n.folio}><StatusPill status={n.status} /><span>Confirmar quién coordina: {n.title}</span></a>)}
         {needs.filter(n => n.status === 'resultado').map(n => <a key={n.id} className="pending-row" href={'#/necesidad/' + n.folio}><StatusPill status={n.status} /><span>Revisar resultado: {n.title}</span></a>)}
