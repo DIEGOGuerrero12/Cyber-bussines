@@ -9,6 +9,7 @@ import type { EventCertificate, OrgImpact, ReportRecord } from './lib/extrasApi'
 import { beforeAfter, coveragePct, kindText, reportCsv, survivalPct } from './lib/reports'
 import { Category, ConfirmAction, download, ErrorState, Loading } from './ui'
 import { ImpactSummary } from './ia/Widgets'
+import { PdfDownloadButton } from './PdfDownloadButton'
 
 type Notify = (text: string, kind?: 'ok' | 'error') => void
 const failure = (problem: unknown) => problem instanceof Error ? problem.message : 'Ocurrió un error inesperado.'
@@ -36,7 +37,10 @@ export function ReportPage({ folio, signedIn }: { folio: string; signedIn: boole
   const pairs = beforeAfter(s.measurements)
   const photos = s.measurements.filter(m => m.evidence_url)
   return <div className="report">
-    <div className="no-print flex flex-wrap gap-2 mb-4"><a href={'#/proyecto/' + s.project.id} className="button outline"><ArrowLeft size={16} />Proyecto</a><button className="button primary" onClick={() => window.print()}><Printer size={16} />Imprimir o guardar PDF</button><button className="button outline" onClick={() => download(`reporte-${record.folio}.csv`, reportCsv(record.folio, s))}><Download size={16} />Descargar CSV</button></div>
+    <div className="no-print flex flex-wrap gap-2 mb-4"><a href={'#/proyecto/' + s.project.id} className="button outline"><ArrowLeft size={16} />Proyecto</a><PdfDownloadButton onDownload={async () => {
+      const { downloadImpactPdf } = await import('./lib/reportPdf')
+      await downloadImpactPdf(record, appLink('/reporte/' + record.folio))
+    }} /><button className="button outline" onClick={() => download(`reporte-${record.folio}.csv`, reportCsv(record.folio, s))}><Download size={16} />Descargar CSV</button></div>
     <article className="card panel report-sheet">
       <header className="report-head"><div><span className="eyebrow">Reporte de impacto</span><h1>{s.project.title}</h1>
         <p className="icon-line muted"><MapPin size={15} />{s.project.site ? s.project.site + ', ' : ''}{s.project.town}, Hidalgo</p><p>{s.org.name ?? 'Organización'}{s.org.status === 'aprobada' && <> · <span className="badge verified"><ShieldCheck size={13} />Organización verificada</span></>}</p>

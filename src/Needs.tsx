@@ -20,6 +20,7 @@ import { similarNeeds } from './ia/guards'
 import type { ReportSuggestion } from './ia/guards'
 
 import { isUnreadableText, readableTextHint } from './lib/textQuality'
+import { PdfDownloadButton } from './PdfDownloadButton'
 
 type Notify = (text: string, kind?: 'ok' | 'error') => void
 const failure = (problem: unknown) => problem instanceof Error ? problem.message : 'Ocurrió un error inesperado.'
@@ -189,6 +190,7 @@ export function NeedPage({ folio, me, events, notify, reload }: PageProps) {
   const confirmedCoordinator = need.offers.find(offer =>
     need.coordinatorId && offer.orgId === need.coordinatorId && offer.mode === 'coordinar' && offer.status === 'aceptada')
   const coordinatorName = confirmedCoordinator?.orgName ?? (coordinator ? me?.organization || me?.name : undefined)
+  const coordinatorLabel = coordinatorName ?? (need.coordinatorId ? 'Organización asignada' : 'Por confirmar')
   const pendingItems = need.items.filter((_, index) => !covers[index].done)
   const needsSummary = action.kind === 'result' ? 'La atención ya tiene un resultado documentado.'
     : need.status === 'rechazada' ? 'El reporte no está publicado.'
@@ -208,7 +210,7 @@ export function NeedPage({ folio, me, events, notify, reload }: PageProps) {
       <section className="need-next-step" aria-label="Resumen y siguiente paso">
         <dl className="need-next-step-details">
           <div><dt>Qué falta</dt><dd>{needsSummary}</dd></div>
-          <div><dt>Quién coordina</dt><dd>{coordinatorName ?? (need.coordinatorId ? 'Organización asignada' : 'Por confirmar')}</dd></div>
+          <div><dt>Quién coordina</dt><dd>{coordinatorLabel}</dd></div>
         </dl>
         {showOfferAbove ? <OfferForm need={need} me={me} notify={notify} onDone={refresh} cta="Ofrecer apoyo" />
           : action.kind === 'enroll' && liveEvent ? <a className="button primary" href={linkToEvent(liveEvent)}><Users size={16} />Inscribirme · {longDate(liveEvent.date)}</a>
@@ -221,6 +223,11 @@ export function NeedPage({ folio, me, events, notify, reload }: PageProps) {
       {need.photoUrl && (coordinator || admin) && <ModerationBar hidden={false} label="Quitar fotografía" confirmLabel="Quitar fotografía" onHide={reason => mod.removeNeedPhoto(need.id, reason).then(refresh)} />}
       {!need.photoUrl && need.photoRemovedReason && <p className="notice">Se quitó la fotografía de este reporte: {need.photoRemovedReason}</p>}
       <div className="flex flex-wrap gap-2">
+        <PdfDownloadButton className="button outline" onDownload={async () => {
+          const { downloadNeedPdf } = await import('./lib/reportPdf')
+          const url = new URL('#/necesidad/' + encodeURIComponent(need.folio), window.location.href).href
+          await downloadNeedPdf(need, { support: needsSummary, coordinator: coordinatorLabel }, url)
+        }} />
         {me && !reporter && need.status !== 'pendiente' && need.status !== 'rechazada' && <button className="button outline" aria-pressed={need.supportedByMe} onClick={() => void run(() => needsApi.supportNeed(need.id, me.id, !need.supportedByMe))}><Eye size={16} />{need.supportedByMe ? 'Ya lo observaste' : 'También lo observé'} · {need.supports}</button>}
         {!me && <a className="button outline" href={'#/acceso'}>Inicia sesión para participar</a>}
         <a className="button outline" target="_blank" rel="noopener noreferrer" href={streetViewUrl(need.lat, need.lng)}><Eye size={16} />Street View</a></div></div>

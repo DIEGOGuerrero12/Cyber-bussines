@@ -6,8 +6,8 @@ import type { Event } from './data'
 import type { MeasureStatus } from './lib/api'
 
 export const linkToEvent = (event: Event) => '#/evento/' + event.id
-export function download(name: string, content: string, type = 'text/csv;charset=utf-8') {
-  const url = URL.createObjectURL(new Blob([content], { type }))
+export function download(name: string, content: Blob | string, type = 'text/csv;charset=utf-8') {
+  const url = URL.createObjectURL(content instanceof Blob ? content : new Blob([content], { type }))
   const link = document.createElement('a')
   link.href = url; link.download = name; link.click()
   setTimeout(() => URL.revokeObjectURL(url), 1000)
