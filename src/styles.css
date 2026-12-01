@@ -86,7 +86,7 @@
   .event-grid { @apply grid gap-5 sm:grid-cols-2 xl:grid-cols-3; }
   .landing-section .event-grid { @apply lg:grid-cols-3; }
   .event-card { @apply flex min-w-0 flex-col overflow-hidden; }
-  .event-photo { @apply relative h-40; }
+  .event-photo { @apply relative h-40 overflow-hidden; }
   .event-photo img { @apply size-full object-cover; }
   .event-photo .badge { @apply absolute left-3 top-3; }
   .event-photo time { @apply absolute right-3 top-3 flex flex-col items-center rounded-xl bg-white px-3 py-2 text-xs shadow-sm; }
@@ -368,7 +368,7 @@
   .needs-grid .featured { @apply lg:row-span-1; }
   .need-card { @apply flex min-w-0 flex-col overflow-hidden; }
   .need-card.featured .need-photo { @apply h-56; }
-  .need-photo { @apply relative h-36; }
+  .need-photo { @apply relative h-36 overflow-hidden; }
   .need-photo img { @apply size-full object-cover; }
   .need-photo .badge { @apply absolute left-3 top-3; }
   .need-photo .badge.demo { @apply left-auto right-3; }
@@ -422,6 +422,42 @@
   .hero-sub { @apply mt-6 text-sm; color: #ffffffcc; }
   .hero-sub a { text-decoration: underline; text-underline-offset: 3px; }
   .hero h1 { font-size: clamp(2.6rem, 5.4vw, 4rem); }
+
+  :is(.event-card, .need-card):focus-within,
+  .project-card:focus-visible {
+    border-color: var(--color-leaf);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    :is(.event-card, .need-card, .project-card):hover {
+      border-color: var(--color-leaf);
+      box-shadow: 0 8px 20px #1d30311a;
+    }
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .hero-copy { animation: yoltlalli-enter 300ms ease-out both; }
+    .toast { animation: yoltlalli-enter 180ms ease-out both; }
+    .button {
+      transition-property: color, background-color, border-color, transform;
+      transition-duration: 150ms;
+    }
+    .button:not(:disabled):active { transform: scale(.98); }
+
+    @media (hover: hover) and (pointer: fine) {
+      :is(.event-card, .need-card, .project-card) {
+        transition: border-color 180ms ease, box-shadow 180ms ease, transform 180ms ease;
+      }
+      :is(.event-card, .need-card, .project-card):hover { transform: translateY(-2px); }
+      :is(.event-photo, .need-photo) img { transition: transform 240ms ease; }
+      :is(.event-card, .need-card):hover :is(.event-photo, .need-photo) img { transform: scale(1.035); }
+    }
+  }
+
+  @keyframes yoltlalli-enter {
+    from { opacity: 0; transform: translateY(6px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
 
   /* ── Que nada se corte ── */
   .badge { max-width: 100%; line-height: 1.25; text-align: left; }
@@ -546,8 +582,6 @@
   .capacity { grid-row: 1; }
 }
 
-.push-settings { display: grid; gap: .55rem; margin-top: .5rem; padding-top: .75rem; border-top: 1px solid #D1D4D3; }
-.push-settings p { font-size: .83rem; }
 .install-app { margin-top: .85rem; }
 .install-app p { margin: .5rem 0 0; font-size: .9rem; }
 .public-header, .app-header { padding-top: env(safe-area-inset-top, 0px); }

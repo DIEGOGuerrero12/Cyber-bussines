@@ -1,5 +1,3 @@
-import { PushSettings } from './PushSettings'
-import { disablePush, pushConfigured, registerWorker } from './lib/push'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
@@ -124,9 +122,9 @@ const activityLabels = { post: 'Hay una publicación nueva en Comunidad.', comme
 
 type NeedNotice = { id: string; note: string; createdAt: string; title: string; folio: string }
 
-function Notices({ reminders, userId, activity, activityError, needNotices }: { reminders: Event[]; userId: string; activity: CommunityActivity[] | null; activityError: boolean; needNotices: NeedNotice[] }) {
+function Notices({ reminders, activity, activityError, needNotices }: { reminders: Event[]; activity: CommunityActivity[] | null; activityError: boolean; needNotices: NeedNotice[] }) {
   return <section className="notice-page">
-    <div className="section-heading"><div><h1>Avisos</h1><p>Consulta tus próximas jornadas y activa los recordatorios del celular.</p></div></div>
+    <div className="section-heading"><div><h1>Avisos</h1><p>Consulta tus próximas jornadas y la actividad de la comunidad.</p></div></div>
     <div className="card panel"><h2>Próximos 7 días</h2>
       {reminders.length ? <ul className="notice-list">{reminders.map(event => <li key={event.id}><a href={linkToEvent(event)} className="icon-line"><CalendarDays size={18} /><span><strong>{event.title}</strong><small>{event.date} · {event.time} h</small></span></a></li>)}</ul> : <p className="mt-3">No tienes inscripciones para los próximos siete días.</p>}
     </div>
@@ -136,7 +134,6 @@ function Notices({ reminders, userId, activity, activityError, needNotices }: { 
       {!activityError && !activity && <Loading text="Cargando actividad…" />}
       {activity?.length ? <ul className="notice-list">{activity.map(item => <li key={item.id}><a className="icon-line" href={'#/comunidad/' + item.post_id + (item.comment_id ? '/' + item.comment_id : '')}><MessageSquare size={18} /><span><strong>{activityLabels[item.kind]}</strong><small>{timeAgo(item.created_at)}</small></span></a></li>)}</ul> : activity && !activityError && <p className="mt-3">Aún no hay actividad nueva.</p>}
     </div>
-    <div className="card panel mt-4"><h2>Notificaciones push</h2><p className="mt-2">Los avisos de jornadas y comunidad aparecen en las notificaciones del celular, incluso con Yoltlalli cerrada. Toca un aviso para abrir la jornada o la publicación.</p><PushSettings key={userId} userId={userId} /></div>
   </section>
 }
 
@@ -320,7 +317,6 @@ function App() {
   const loadingData = events === null && load !== 'error'
   const event = (events ?? []).find(item => item.id === id)
   async function signOut() {
-    if (me && pushConfigured) await disablePush(me.id).catch(problem)
     await auth.signOut()
     go('/')
   }
@@ -329,7 +325,7 @@ function App() {
   if (dataPages.includes(page) && load === 'error' && events === null) view = <ErrorState text="No pudimos cargar los datos. Revisa tu conexión e inténtalo de nuevo." retry={retry} />
   else if (dataPages.includes(page) && loadingData) view = <Loading text="Cargando…" />
   else switch (page) {
-    case 'avisos': view = me && <Notices reminders={reminders} userId={me.id} activity={activity} activityError={activityError} needNotices={needNotices} />; break
+    case 'avisos': view = me && <Notices reminders={reminders} activity={activity} activityError={activityError} needNotices={needNotices} />; break
     case 'necesidades': view = <NeedsBoard needs={needs} events={published} me={me} state={needsState} retry={retry} />; break
     case 'necesidad': view = <NeedPage key={id} folio={id ?? ''} me={me} events={events ?? []} notify={notify} reload={refresh} />; break
     case 'reportar': { const [la, lo] = (id ?? '').split(',').map(Number); view = me && <ReportNeed key={id ?? 'nuevo'} me={me} needs={needs} start={Number.isFinite(la) && Number.isFinite(lo) && id ? { lat: la, lng: lo } : undefined} notify={notify} onCreated={refresh} />; break }
@@ -402,6 +398,9 @@ function App() {
   </Shell><Toasts items={toasts} dismiss={dismiss} /></>
 }
 
-void registerWorker()?.catch(error => console.warn('No se pudo registrar la PWA.', error))
+if (import.meta.env.PROD && window.isSecureContext && 'serviceWorker' in navigator) {
+  void navigator.serviceWorker.register(import.meta.env.BASE_URL + 'sw.js')
+    .catch(error => console.warn('No se pudo registrar la PWA.', error))
+}
 
 createRoot(document.getElementById('root')!).render(<AuthProvider><App /></AuthProvider>)
