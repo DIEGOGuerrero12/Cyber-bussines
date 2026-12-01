@@ -549,8 +549,10 @@
   .org-settings { @apply grid gap-3 border-t pt-4; border-color: #D1D4D3; }
   .zone-box { @apply rounded-xl border p-3; border-color: #D1D4D3; }
   .zone-list { @apply mt-2 grid max-h-56 gap-1 overflow-y-auto sm:grid-cols-2; }
-  .plans-grid { @apply grid gap-5 sm:grid-cols-2 xl:grid-cols-3; }
-  .plan-card { @apply grid content-start gap-3 p-5; }
+  .plans-grid { @apply grid gap-5 sm:grid-cols-2 xl:grid-cols-4; }
+  .plan-card { @apply flex flex-col gap-3 p-5; }
+  .plan-card .plan-features { @apply flex-1; }
+  .plan-card .button { @apply mt-2 w-full justify-center; }
   .plan-card.featured { border-color: #5D8237; box-shadow: 0 0 0 2px #5D8237; }
   .plan-price strong { @apply text-3xl; }
   .plan-features { @apply grid gap-2 text-sm; }

@@ -15,7 +15,6 @@ Las organizaciones pagarían por **comprobar su impacto** (reportes con folio ve
 |---|---|---|---|
 | Ciudadano | **Comunidad** | Gratis | Personas que quieren participar |
 | Empresa | **Empresa Inicial** | $2,000 al mes | Empresas que empiezan con su RSE |
-| Empresa | **Empresa Impacto** | $4,500 al mes | Empresas con metas de RSE y reportes |
 | Institución | **Institución Aliada** | $2,600 al mes | Escuelas, universidades y ONG |
 | Institución | **Institución Plus** | $8,000 al mes | Gobierno e instituciones grandes |
 
@@ -31,7 +30,7 @@ primeras 10 organizaciones, a cambio de un caso de éxito.
 - Comentarios con fotos en cada jornada.
 - Constancias con folio verificable (`#/verificar/<folio>`) y **horas de voluntariado verificadas** en su resumen.
 
-### Empresa Inicial / Empresa Impacto
+### Empresa Inicial
 - «Ofrecer apoyo» a reportes ciudadanos (`#/necesidad/<folio>`).
 - Sello «Organización verificada» (lo aprueba un administrador) y **perfil público de impacto** (`#/organizacion/<id>`).
 - Proyectos, lotes, jornadas y mediciones (`#/proyectos`).
