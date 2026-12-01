@@ -173,6 +173,7 @@ export function NeedPage({ folio, me, events, notify, reload }: PageProps) {
 
   const admin = api.isAdmin(me), org = api.isOrg(me)
   const coordinator = Boolean(me && need.coordinatorId === me.id)
+  const reviewer = api.canReviewNeed(me, need)
   const reporter = Boolean(me && need.reporterId === me.id)
   const linked = events.filter(event => event.needId === need.id)
   const liveEvent = linked.find(event => event.status === 'Activo' && event.date >= today())
@@ -230,19 +231,19 @@ export function NeedPage({ folio, me, events, notify, reload }: PageProps) {
         <p className="coverage-line mt-3">{headline(need.items, need.offers)}</p></section>
 
       <section id="need-offers" tabIndex={-1} className="card panel need-jump-target"><h2>Propuestas de apoyo</h2>
-        <div className="grid gap-2 mt-3">{need.offers.map(offer => <OfferRow key={offer.id} offer={offer} need={need} me={me} admin={admin} coordinator={coordinator} run={run} />)}{!need.offers.length && <p className="muted">Aún no hay propuestas.</p>}</div>
+        <div className="grid gap-2 mt-3">{need.offers.map(offer => <OfferRow key={offer.id} offer={offer} need={need} me={me} admin={admin} reviewer={reviewer} coordinator={coordinator} run={run} />)}{!need.offers.length && <p className="muted">Aún no hay propuestas.</p>}</div>
         {org && accepting && me && !showOfferAbove && <OfferForm need={need} me={me} notify={notify} onDone={refresh} cta="Ofrecer apoyo" />}
         {!org && accepting && <p className="muted mt-3">Las empresas, instituciones y colectivos pueden ofrecer apoyo desde su cuenta de organización. Cuando se publique una jornada, podrás inscribirte como voluntario.</p>}</section>
 
-      {(coordinator || admin) && <section className="card panel"><h2>Coordinación</h2>
-        {admin && coordinatorOffers.length > 0 && !need.coordinatorId && <p className="notice mt-3">Hay {coordinatorOffers.length} {coordinatorOffers.length === 1 ? 'organización que se ofrece' : 'organizaciones que se ofrecen'} a coordinar. Confirma a una en «Propuestas de apoyo».</p>}
+      {(coordinator || reviewer) && <section className="card panel"><h2>Coordinación</h2>
+        {reviewer && coordinatorOffers.length > 0 && !need.coordinatorId && <p className="notice mt-3">Hay {coordinatorOffers.length} {coordinatorOffers.length === 1 ? 'organización que se ofrece' : 'organizaciones que se ofrecen'} a coordinar. Confirma a una en «Propuestas de apoyo».</p>}
         {coordinator && me && <div className="grid gap-3 mt-3">
           {need.status === 'programada' || linked.length > 0 ? null : <button className="button primary w-fit" onClick={() => void run(async () => { const id = await needsApi.createJornadaFromNeed(need, me); go('/crear/' + id) })}><Plus size={16} />Crear jornada desde este reporte</button>}
           {linked.length > 0 && <div className="grid gap-2"><strong>Jornadas de este reporte</strong>{linked.map(event => <EventCard key={event.id} event={event} compact />)}</div>}
           {need.status === 'programada' && <ResultForm need={need} me={me} notify={notify} onDone={refresh} />}</div>}
-        {admin && <div className="flex flex-wrap gap-2 mt-3">{need.status === 'resultado' && <button className="button primary" onClick={() => void run(() => needsApi.reviewNeed(need.id, 'atendido'), 'Marcado como atendido.')}><ShieldCheck size={16} />Marcar como atendido</button>}</div>}</section>}
+        {reviewer && !coordinator && <div className="flex flex-wrap gap-2 mt-3">{need.status === 'resultado' && <button className="button primary" onClick={() => void run(() => needsApi.reviewNeed(need.id, 'atendido'), 'Marcado como atendido.')}><ShieldCheck size={16} />Marcar como atendido</button>}</div>}</section>}
 
-      {admin && need.status === 'pendiente' && <section className="card panel"><h2>Revisión</h2><ReviewForm need={need} run={run} /></section>}
+      {reviewer && need.status === 'pendiente' && <section className="card panel"><h2>Revisión</h2>{!admin && <p className="muted mt-2">Este reporte es de tu zona: te toca decidir si se publica.</p>}<ReviewForm need={need} run={run} /></section>}
 
       {(need.status === 'resultado' || need.status === 'atendido') && <section id="need-result" tabIndex={-1} className="card panel need-jump-target"><h2>Resultado</h2><p className="my-2">{need.resultNote || 'El resultado se está documentando.'}</p>{need.resultUrl && <img className="evidence-photo" src={need.resultUrl} alt="Evidencia del resultado" loading="lazy" />}
         {need.status === 'resultado' && <p className="muted mt-2">¿El problema persiste? Cuéntalo en un comentario abajo.</p>}</section>}
@@ -254,11 +255,11 @@ export function NeedPage({ folio, me, events, notify, reload }: PageProps) {
     </aside></div></>
 }
 
-function OfferRow({ offer, need, me, admin, coordinator, run }: { offer: NeedOffer; need: Need; me: Profile | null; admin: boolean; coordinator: boolean; run: (action: () => Promise<unknown>, ok?: string) => Promise<void> }) {
+function OfferRow({ offer, need, me, admin, reviewer, coordinator, run }: { offer: NeedOffer; need: Need; me: Profile | null; admin: boolean; reviewer: boolean; coordinator: boolean; run: (action: () => Promise<unknown>, ok?: string) => Promise<void> }) {
   const mine = Boolean(me && offer.orgId === me.id)
   return <div className={'offer-row ' + offer.status}><div><strong>{offer.orgName}</strong><small>{offer.mode === 'coordinar' ? 'Se ofrece a coordinar la atención' : `Aporta ${offer.quantity ?? ''} ${kindLabel[offer.kind].toLowerCase()}`}{offer.dueOn ? ` · para el ${longDate(offer.dueOn)}` : ''}</small><p>{offer.description}</p></div>
     <div className="flex flex-wrap items-center gap-2"><span className={'badge offer-' + offer.status}>{offer.status === 'propuesta' ? 'Propuesta' : offer.status === 'aceptada' ? 'Aceptada' : 'Rechazada'}</span>
-      {offer.status === 'propuesta' && offer.mode === 'coordinar' && admin && !need.coordinatorId && <button className="button primary" onClick={() => void run(() => needsApi.assignCoordinator(offer.id), 'Coordinación confirmada.')}><Handshake size={15} />Confirmar coordinación</button>}
+      {offer.status === 'propuesta' && offer.mode === 'coordinar' && reviewer && (admin || !mine) && !need.coordinatorId && <button className="button primary" onClick={() => void run(() => needsApi.assignCoordinator(offer.id), 'Coordinación confirmada.')}><Handshake size={15} />Confirmar coordinación</button>}
       {offer.status === 'propuesta' && offer.mode === 'aportar' && (coordinator || admin) && <><button className="button primary" onClick={() => void run(() => needsApi.setOfferStatus(offer.id, 'aceptada'), 'Aportación aceptada.')}>Aceptar</button><button className="button outline danger" onClick={() => void run(() => needsApi.setOfferStatus(offer.id, 'rechazada'), 'Aportación rechazada.')}>Rechazar</button></>}
       {mine && offer.status === 'propuesta' && <button className="button outline" onClick={() => void run(() => needsApi.withdrawOffer(offer.id), 'Propuesta retirada.')}>Retirar</button>}</div></div>
 }
@@ -318,3 +319,33 @@ function CommentForm({ need, me, notify, onDone }: { need: Need; me: Profile; no
     <input required maxLength={1000} aria-label="Comentario sobre el reporte" placeholder={need.status === 'resultado' ? '¿El problema persiste? Cuéntanos…' : 'Agrega un comentario…'} value={text} onChange={e => setText(e.target.value)} /><button className="button outline">Comentar</button></form>
 }
 
+
+/* ───────────── Cola de revisión: la hace quien corresponde (organización de la zona o administración) ───────────── */
+export function reviewTasks(needs: Need[], me: Profile | null) {
+  const mine = (need: Need) => api.canReviewNeed(me, need)
+  const own = (need: Need) => Boolean(me && need.coordinatorId === me.id)
+  return {
+    pending: needs.filter(need => need.status === 'pendiente' && mine(need)),
+    coordination: needs.filter(need => mine(need) && !need.coordinatorId && need.offers.some(offer => offer.mode === 'coordinar' && offer.status === 'propuesta' && (api.isAdmin(me) || offer.orgId !== me?.id))),
+    results: needs.filter(need => need.status === 'resultado' && mine(need) && !own(need)),
+  }
+}
+
+export function ReviewQueue({ needs, me }: { needs: Need[]; me: Profile | null }) {
+  const { pending, coordination, results } = reviewTasks(needs, me)
+  const empty = !pending.length && !coordination.length && !results.length
+  return <div className="grid gap-2 mt-3">
+    {pending.map(n => <a key={n.id} className="pending-row" href={'#/necesidad/' + n.folio}><StatusPill status={n.status} /><span>Publicar o rechazar: {n.title} · {n.town}</span></a>)}
+    {coordination.map(n => <a key={n.id} className="pending-row" href={'#/necesidad/' + n.folio}><StatusPill status={n.status} /><span>Confirmar quién coordina: {n.title} · {n.town}</span></a>)}
+    {results.map(n => <a key={n.id} className="pending-row" href={'#/necesidad/' + n.folio}><StatusPill status={n.status} /><span>Revisar resultado: {n.title} · {n.town}</span></a>)}
+    {empty && <p className="muted">No hay reportes pendientes.</p>}</div>
+}
+
+export function ReviewPage({ needs, me }: { needs: Need[]; me: Profile | null }) {
+  const towns = me?.towns ?? []
+  return <><div className="section-heading"><div><span className="eyebrow">Caja de sugerencias</span><h1>Reportes por revisar</h1><p>Los reportes ciudadanos de los municipios que atiendes los revisas tú: decides si se publican, confirmas quién coordina y das por atendidos los que ya tienen resultado.</p></div></div>
+    {me?.orgStatus !== 'aprobada' ? <p className="notice">Tu organización aún no está verificada. Cuando la administración la apruebe podrás revisar reportes.</p>
+      : !towns.length ? <p className="notice">Aún no indicas qué municipios atiendes. Agrégalos en <a className="link" href="#/cuenta">Mi cuenta</a> para recibir los reportes de tu zona.</p>
+      : <p className="muted">Zona que atiendes: {towns.join(', ')}.</p>}
+    <section className="card panel mt-4"><h2>Pendientes</h2><ReviewQueue needs={needs} me={me} /></section></>
+}

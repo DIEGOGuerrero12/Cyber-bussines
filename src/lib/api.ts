@@ -12,6 +12,8 @@ export type OrgStatus = 'pendiente' | 'aprobada' | 'rechazada'
 export type Profile = { id: string; name: string; role: Role; organization: string; orgStatus: OrgStatus; orgNote: string; logoUrl: string; towns: string[] }
 /** Solo la ciudadanía (o quien aún no inicia sesión) reporta necesidades. */
 export const canReportNeed = (profile: Profile | null) => !profile || profile.role === 'Ciudadano'
+/** Quien revisa un reporte: la administración, o una institución/empresa aprobada que atiende el municipio del reporte. */
+export const canReviewNeed = (profile: Profile | null, need: { town: string }) => Boolean(profile) && (profile!.role === 'Administrador' || ((profile!.role === 'Empresa' || profile!.role === 'Institución') && profile!.orgStatus === 'aprobada' && profile!.towns.includes(need.town)))
 export const isOrg = (profile: Profile | null) => profile?.role === 'Empresa' || profile?.role === 'Institución'
 export const isAdmin = (profile: Profile | null) => profile?.role === 'Administrador'
 
