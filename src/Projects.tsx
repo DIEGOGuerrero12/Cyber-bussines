@@ -11,8 +11,8 @@ import type { ActionNeeded, MeasureKind, Measurement, Plot, Profile, Project, Ta
 import { summarize } from './lib/measure'
 import { Category, ConfirmAction, DemoBadge, EventCard, Loading, StatusBadge, ErrorState, linkToEvent, go } from './ui'
 import * as extras from './lib/extrasApi'
-
 import { isUnreadableText, readableTextHint } from './lib/textQuality'
+import { PdfDownloadButton } from './PdfDownloadButton'
 
 type Notify = (text: string, kind?: 'ok' | 'error') => void
 const failure = (problem: unknown) => problem instanceof Error ? problem.message : 'Ocurrió un error inesperado.'
@@ -58,13 +58,14 @@ function MeasurementCard({ m, plotPlanted, canEdit, onDelete, onResubmit }: { m:
 }
 
 /* ───────────── Lista de proyectos ───────────── */
-export function ProjectsList({ projects, events, me, state, retry }: { projects: Project[]; events: Event[]; me: Profile | null; state: 'loading' | 'error' | 'ok'; retry: () => void }) {
+export function ProjectsList({ projects, events, me, state, retry, ownOnly = false }: { projects: Project[]; events: Event[]; me: Profile | null; state: 'loading' | 'error' | 'ok'; retry: () => void; ownOnly?: boolean }) {
   if (state === 'loading') return <Loading text="Cargando proyectos…" />
   if (state === 'error') return <ErrorState text="No se pudieron cargar los proyectos." retry={retry} />
-  return <><div className="section-heading"><div><h1>Proyectos</h1><p>Cada proyecto conserva el historial de un sitio: sus jornadas, lotes y mediciones.</p></div>{api.isOrg(me) && <a className="button primary" href="#/proyecto/nuevo"><Plus size={16} />Nuevo proyecto</a>}</div>
+  return <><div className="section-heading"><div><h1>{ownOnly ? 'Mis proyectos' : 'Proyectos'}</h1><p>Cada proyecto conserva el historial de un sitio: sus jornadas, lotes y mediciones.</p></div>
+    {api.isOrg(me) && <div className="flex flex-wrap gap-2"><a className="button outline" href={ownOnly ? '#/proyectos' : '#/mis-proyectos'}>{ownOnly ? 'Todos los proyectos' : 'Mis proyectos'}</a><a className="button primary" href="#/proyecto/nuevo"><Plus size={16} />Nuevo proyecto</a></div>}</div>
     <div className="event-grid">{projects.map(project => { const jornadas = events.filter(e => e.projectId === project.id); const next = jornadas.filter(e => e.status === 'Activo' && e.date >= today()).sort((a, b) => a.date.localeCompare(b.date))[0]
       return <a className="card project-card" key={project.id} href={'#/proyecto/' + project.id}><div className="flex flex-wrap gap-2"><Category name={project.category} />{project.isDemo && <DemoBadge />}</div><h3>{project.title}</h3><p className="icon-line muted"><MapPin size={15} />{project.town}</p><p>{project.goal || project.description}</p><small>{jornadas.length} {jornadas.length === 1 ? 'jornada' : 'jornadas'}{next ? ` · próxima: ${longDate(next.date)}` : ''}</small></a> })}</div>
-    {!projects.length && <p className="card panel">Aún no hay proyectos. {api.isOrg(me) ? <a className="link" href="#/proyecto/nuevo">Crea el primero</a> : 'Las organizaciones pueden crearlos.'}</p>}</>
+    {!projects.length && <p className="card panel">{ownOnly ? 'Aún no tienes proyectos. ' : 'Aún no hay proyectos. '}{api.isOrg(me) ? <a className="link" href="#/proyecto/nuevo">Crea el primero</a> : 'Las organizaciones pueden crearlos.'}</p>}</>
 }
 
 /* ───────────── Crear proyecto ───────────── */
@@ -102,6 +103,67 @@ export function CreateProject({ me, notify, onCreated }: { me: Profile; notify: 
     </div>{error && <p className="notice error" role="alert">{error}</p>}<div className="wizard-actions"><span /><button className="button primary" disabled={busy}>{busy ? 'Guardando…' : 'Crear proyecto'}</button></div></form></div>
 }
 
+const reportDate = new Intl.DateTimeFormat('es-MX', {
+  dateStyle: 'medium', timeStyle: 'short', timeZone: 'America/Mexico_City',
+})
+
+function ImpactReportHistory({ projectId, reporting, onCreate }: {
+  projectId: string; reporting: boolean; onCreate: () => Promise<void>
+}) {
+  const [page, setPage] = useState(0)
+  const [retry, setRetry] = useState(0)
+  const [result, setResult] = useState<Awaited<ReturnType<typeof extras.loadImpactReports>> | null>(null)
+  const [failed, setFailed] = useState(false)
+
+  useEffect(() => {
+    let current = true
+    extras.loadImpactReports(projectId, page).then(value => {
+      if (current) setResult(value)
+    }).catch(() => {
+      if (current) setFailed(true)
+    })
+    return () => { current = false }
+  }, [projectId, page, retry])
+
+  function moveTo(next: number) {
+    setFailed(false)
+    setResult(null)
+    setPage(next)
+  }
+
+  return <section className="card panel mt-5" aria-labelledby="impact-report-history">
+    <div className="section-heading">
+      <div><h2 id="impact-report-history">Reportes generados</h2><p>Vuelve a abrir o descargar los reportes de impacto de este proyecto.</p></div>
+      <button type="button" className="button outline" disabled={reporting} onClick={() => void onCreate()}>
+        <ClipboardCheck size={16} aria-hidden="true" />{reporting ? 'Generando…' : 'Generar reporte de impacto'}
+      </button>
+    </div>
+    {failed ? <ErrorState text="No se pudieron cargar los reportes generados." retry={() => { setFailed(false); setRetry(value => value + 1) }} />
+      : !result ? <Loading text="Cargando reportes generados…" />
+      : !result.reports.length ? <p className="muted">{page ? 'No hay más reportes en esta página.' : 'Todavía no se han generado reportes de impacto.'}</p>
+      : <ul className="grid gap-2">{result.reports.map(item => {
+        const href = '#/reporte/' + encodeURIComponent(item.folio)
+        return <li key={item.folio} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-mist px-3 py-2">
+          <div><strong>{item.folio}</strong><br /><time className="muted text-sm" dateTime={item.created_at}>{reportDate.format(new Date(item.created_at))}</time></div>
+          <div className="flex flex-wrap items-start gap-2">
+            <a className="button outline" href={href} aria-label={'Abrir reporte ' + item.folio}>Abrir</a>
+            <PdfDownloadButton className="button outline" label={'Descargar PDF del reporte ' + item.folio} onDownload={async () => {
+              const report = await extras.verifyReport(item.folio)
+              if (!report) throw new Error('Reporte no disponible')
+              const { downloadImpactPdf } = await import('./lib/reportPdf')
+              await downloadImpactPdf(report, new URL(href, window.location.href).href)
+            }} />
+          </div>
+        </li>
+      })}</ul>}
+    {(page > 0 || result?.hasMore) && <div className="mt-3 flex flex-wrap items-center gap-2">
+      {page > 0 && <button type="button" className="button outline" onClick={() => moveTo(page - 1)}>Anterior</button>}
+      <small>Página {page + 1}</small>
+      {result?.hasMore && <button type="button" className="button outline" onClick={() => moveTo(page + 1)}>Siguiente</button>}
+    </div>}
+  </section>
+}
+
 /* ───────────── Ficha del proyecto ───────────── */
 type PageProps = { project: Project; events: Event[]; me: Profile | null; notify: Notify; reload: () => Promise<void> }
 
@@ -110,7 +172,7 @@ export function ProjectPage({ project, events, me, notify, reload }: PageProps) 
   const [failed, setFailed] = useState(false)
   const owner = Boolean(me && project.ownerId === me.id)
   const [reporting, setReporting] = useState(false)
-  const makeReport = async () => { setReporting(true); try { const folio = await extras.createImpactReport(project.id); notify('Reporte generado. Guarda su folio: ' + folio); go('/reporte/' + folio) } catch (problem) { notify(failure(problem), 'error') } finally { setReporting(false) } }
+  const makeReport = async () => { setReporting(true); try { const folio = await extras.createImpactReport(project.id); notify('Reporte generado y guardado en el proyecto.'); go('/reporte/' + folio) } catch (problem) { notify(failure(problem), 'error') } finally { setReporting(false) } }
   const load = useCallback(() => { setFailed(false); api.loadProjectData(project.id).then(setData).catch(problem => { setFailed(true); notify(failure(problem), 'error') }) }, [project.id, notify])
   useEffect(load, [load])
   const refreshAll = async () => { load(); await reload() }
@@ -124,10 +186,10 @@ export function ProjectPage({ project, events, me, notify, reload }: PageProps) 
     <div className="card panel project-head"><div className="flex flex-wrap gap-2"><Category name={project.category} />{project.isDemo && <DemoBadge />}<VerifiedBadge status={project.ownerStatus} /></div>
       <h1>{project.title}</h1><p className="icon-line muted"><MapPin size={15} />{project.siteLabel ? project.siteLabel + ', ' : ''}{project.town}, Hidalgo{project.ownerName ? ' · ' : ''}{project.ownerName && (project.ownerId ? <a className="link" href={'#/organizacion/' + project.ownerId}>{project.ownerName}</a> : project.ownerName)}</p>
       {project.goal && <p><strong>Objetivo:</strong> {project.goal}</p>}{project.description && <p>{project.description}</p>}
-      {(owner || api.isAdmin(me)) && <button className="button outline w-fit" disabled={reporting} onClick={() => void makeReport()}><ClipboardCheck size={16} />{reporting ? 'Generando…' : 'Generar reporte de impacto'}</button>}
       {project.isDemo && <p className="notice">Este es un proyecto de demostración. Sus cifras no se suman a los indicadores reales.</p>}
       {maintenance && <a className="button primary" href={linkToEvent(maintenance)}><Sprout size={16} />Participar en el mantenimiento · {longDate(maintenance.date)}</a>}</div>
 
+    {(owner || api.isAdmin(me)) && <ImpactReportHistory key={project.id} projectId={project.id} reporting={reporting} onCreate={makeReport} />}
     <div className="detail-layout mt-5"><div className="grid gap-5">
       <section className="card panel"><h2>Metas, resultados reportados y verificados</h2><div className="mt-4">{data ? <MeasureSummary project={project} measurements={data.measurements} /> : failed ? <ErrorState text="No se pudieron cargar las mediciones." retry={load} /> : <Loading />}</div></section>
       <section className="card panel"><h2>Mapa del proyecto</h2><p className="muted my-2">El círculo es el sitio del proyecto; los pines son los puntos de reunión de sus jornadas.</p><MapView className="map-board location-board" label={'Mapa de ' + project.title} sites={[{ lat: project.lat, lng: project.lng, title: project.title }]} events={meetingPoints} /></section>

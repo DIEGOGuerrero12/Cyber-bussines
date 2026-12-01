@@ -51,6 +51,19 @@ export async function createImpactReport(projectId: string): Promise<string> {
   fail(error)
   return data as string
 }
+export type ImpactReportListItem = { folio: string; created_at: string }
+
+export async function loadImpactReports(projectId: string, page: number) {
+  const pageSize = 10
+  const start = page * pageSize
+  const { data, error } = await supabase.from('impact_reports').select('folio, created_at')
+    .eq('project_id', projectId).order('created_at', { ascending: false }).order('folio', { ascending: false })
+    .range(start, start + pageSize)
+  fail(error)
+  const reports = (data ?? []) as ImpactReportListItem[]
+  return { reports: reports.slice(0, pageSize), hasMore: reports.length > pageSize }
+}
+
 export type ReportRecord = { folio: string; created_at: string; snapshot: Snapshot }
 export async function verifyReport(folio: string): Promise<ReportRecord | null> {
   const { data, error } = await supabase.rpc('verify_report', { p_folio: folio })

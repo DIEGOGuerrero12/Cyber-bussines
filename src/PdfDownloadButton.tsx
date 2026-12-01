@@ -1,9 +1,10 @@
 ﻿import { useState } from 'react'
 import { Download } from 'lucide-react'
 
-export function PdfDownloadButton({ onDownload, className = 'button primary' }: {
+export function PdfDownloadButton({ onDownload, className = 'button primary', label }: {
   onDownload: () => Promise<void>
   className?: string
+  label?: string
 }) {
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState(false)
@@ -21,7 +22,7 @@ export function PdfDownloadButton({ onDownload, className = 'button primary' }: 
   }
 
   return <div className="min-w-0">
-    <button type="button" className={className} disabled={busy} aria-busy={busy} onClick={() => void download()}>
+    <button type="button" className={className} disabled={busy} aria-label={label} aria-busy={busy} onClick={() => void download()}>
       <Download size={16} aria-hidden="true" />{busy ? 'Preparando PDF…' : 'Descargar PDF'}
     </button>
     {failed && <p className="notice error mt-2" role="alert">No se pudo descargar el PDF. Inténtalo de nuevo.</p>}

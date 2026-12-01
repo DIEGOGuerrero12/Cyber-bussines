@@ -35,10 +35,10 @@ const OrgPage = lazy(() => import('./Reports').then(module => ({ default: module
 const ReportPage = lazy(() => import('./Reports').then(module => ({ default: module.ReportPage })))
 
 const navItems = [
-  ['resumen', 'Resumen', House], ['eventos', 'Explorar jornadas', CalendarDays], ['mapa', 'Mapa ambiental', Map], ['necesidades', 'Necesidades', Megaphone], ['reportar', 'Reportar necesidad', Pin], ['proyectos', 'Proyectos', FolderKanban],
-  ['crear', 'Crear jornada', Plus], ['mis-eventos', 'Mis jornadas', Leaf], ['seguimiento', 'Seguimiento', BarChart3], ['comunidad', 'Comunidad', MessageSquare], ['admin', 'Revisión', ShieldCheck], ['revision', 'Reportes por revisar', ShieldCheck],
+  ['resumen', 'Resumen', House], ['eventos', 'Explorar jornadas', CalendarDays], ['mapa', 'Mapa ambiental', Map], ['necesidades', 'Necesidades', Megaphone], ['reportar', 'Reportar necesidad', Pin], ['proyectos', 'Proyectos', FolderKanban], ['mis-proyectos', 'Mis proyectos', FolderKanban],
+  ['crear', 'Crear jornada', Plus], ['mis-eventos', 'Mis jornadas', Leaf], ['seguimiento', 'Seguimiento', BarChart3], ['comunidad', 'Comunidad', MessageSquare], ['admin', 'Revisión', ShieldCheck], ['revision', 'Reportes de mi zona', ShieldCheck],
 ] as const
-const protectedPages = ['resumen', 'crear', 'mis-eventos', 'seguimiento', 'admin', 'revision', 'avisos', 'cuenta', 'reportar', 'constancias']
+const protectedPages = ['resumen', 'mis-proyectos', 'crear', 'mis-eventos', 'seguimiento', 'admin', 'revision', 'avisos', 'cuenta', 'reportar', 'constancias']
 const authPages = ['acceso', 'registro', 'recuperar']
 const titles: Record<string, string> = { evento: 'Detalle de la jornada', proyecto: 'Proyecto', indicadores: 'Indicador', verificar: 'Verificación', avisos: 'Avisos', cuenta: 'Mi cuenta', necesidad: 'Seguimiento del reporte', reportar: 'Reportar una necesidad', reporte: 'Reporte de impacto', constancias: 'Constancias', checkin: 'Registro de asistencia', organizacion: 'Perfil de la organización', planes: 'Planes' }
 
@@ -57,6 +57,8 @@ function Shell({ page, me, noticeCount, onExit, children }: { page: string; me: 
   const title = titles[page] ?? navItems.find(([id]) => id === page)?.[1] ?? 'Yoltlalli'
   const visible = navItems.filter(([id]) => {
     if (id === 'crear') return canCreate || !me
+    if (id === 'mis-proyectos') return canCreate
+    if (id === 'proyectos') return !canCreate
     if (id === 'admin') return api.isAdmin(me)
     if (id === 'revision') return api.isOrg(me)
     if (id === 'reportar') return api.canReportNeed(me)
@@ -64,10 +66,19 @@ function Shell({ page, me, noticeCount, onExit, children }: { page: string; me: 
     return true
   })
   const closeMobileMenu = () => setMobileMenuOpen(false)
-  const sectionLinks = visible.map(([id, label, Icon]) => <a key={id} href={id === 'crear' ? create : '#/' + id}
-    title={label} aria-current={id === page ? 'page' : undefined} onClick={closeMobileMenu}>
-    <Icon size={18} aria-hidden="true" /><span className="sidebar-label">{label}</span>
-  </a>)
+  const priorities: readonly string[] = canCreate ? ['revision', 'mis-proyectos', 'crear', 'resumen']
+    : me?.role === 'Ciudadano' ? ['reportar', 'eventos', 'mis-eventos', 'resumen'] : api.isAdmin(me) ? ['admin'] : []
+  const priority = (id: string) => {
+    const index = priorities.indexOf(id)
+    return index < 0 ? priorities.length : index
+  }
+  const sectionLinks = visible.sort(([left], [right]) => priority(left) - priority(right)).map(([id, label, Icon]) => {
+    const text = id === 'eventos' && me?.role === 'Ciudadano' ? 'Buscar jornadas' : label
+    return <a key={id} href={id === 'crear' ? create : '#/' + id} title={text}
+      aria-current={id === page ? 'page' : undefined} onClick={closeMobileMenu}>
+      <Icon size={18} aria-hidden="true" /><span className="sidebar-label">{text}</span>
+    </a>
+  })
   return <div className="app-shell" data-menu-pinned={menuPinned}>
     <aside className="sidebar" data-suppress-hover={suppressMenuHover} onPointerLeave={() => setSuppressMenuHover(false)}>
       <Brand compact />
@@ -326,7 +337,7 @@ function App() {
     if (!me) return <Redirect to={page === 'crear' ? '/acceso/crear' : '/acceso'} />
   }
 
-  const dataPages = ['revision', 'constancias', 'necesidades', 'necesidad', 'reportar', 'avisos', 'resumen', 'eventos', 'mapa', 'mis-eventos', 'seguimiento', 'evento', 'crear', 'proyectos', 'proyecto']
+  const dataPages = ['revision', 'constancias', 'necesidades', 'necesidad', 'reportar', 'avisos', 'resumen', 'eventos', 'mapa', 'mis-eventos', 'seguimiento', 'evento', 'crear', 'proyectos', 'mis-proyectos', 'proyecto']
   const loadingData = events === null && load !== 'error'
   const event = (events ?? []).find(item => item.id === id)
   async function signOut() {
@@ -363,6 +374,9 @@ function App() {
     case 'resumen': view = me && <Dashboard me={me} mine={mine} published={published} projects={projects} tasks={tasks} returned={returned} hours={hours} certificates={certificates} adminPending={adminPending + needsToReview} needs={needs} />; break
     case 'eventos':
     case 'mapa': view = <Explore key={page} events={published} projects={projects} needs={needs} verifiedProjects={verifiedProjects} map={page === 'mapa'} filters={filters} setFilters={setFilters} enrolled={lists.enrolled} />; break
+    case 'mis-proyectos': view = canCreate
+      ? <ProjectsList projects={myProjects} events={published} me={me} state={load} retry={retry} ownOnly />
+      : <Redirect to="/proyectos" />; break
     case 'proyectos': view = <ProjectsList projects={projects} events={published} me={me} state={load} retry={retry} />; break
     case 'proyecto': {
       if (id === 'nuevo') { view = canCreate ? <CreateProject me={me!} notify={notify} onCreated={refresh} /> : forbidden('Solo empresas e instituciones pueden crear proyectos'); break }
