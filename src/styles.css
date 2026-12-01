@@ -347,6 +347,11 @@
   .agenda progress { @apply h-2 w-full overflow-hidden rounded-full; accent-color: #5D8237; }
   .next-card { background: linear-gradient(135deg, #fff 60%, #E4E9E2); }
   .confirm-card { @apply grid gap-2; border-color: #5D8237; }
+  .next-enrollment { @apply gap-4 bg-[#F7FAF4]; }
+  .enrollment-details { @apply grid gap-3 py-2 sm:grid-cols-2; }
+  .enrollment-details > div { @apply min-w-0 rounded-xl bg-mist p-3; }
+  .enrollment-details dt { @apply flex items-center gap-2 text-sm font-semibold text-pine; }
+  .enrollment-details dd { @apply mt-1 whitespace-pre-line; overflow-wrap: anywhere; }
   ul.plain { @apply grid gap-1.5 text-sm; }
   .check-row { @apply flex items-center gap-2 py-1; }
   .check-row input[type=checkbox] { width: 1.05rem; height: 1.05rem; padding: 0; flex: none; accent-color: #304F28; }

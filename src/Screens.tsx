@@ -259,18 +259,61 @@ export function CreateEvent({ existing, organization, projects, preProject, onSa
 }
 
 /* ───────────── Mis jornadas / seguimiento ───────────── */
-export function MyEvents({ events, favorites, tracking, canCreate, initialTab, onDelete }: { events: Event[]; favorites: Event[]; tracking: boolean; canCreate: boolean; initialTab: string; onDelete: (event: Event) => void }) {
-  const [tab, setTab] = useState(initialTab)
-  const tabs: [string, string][] = [['Activo', 'Jornadas activas'], ['Finalizado', 'Historial'], ...(canCreate && !tracking ? [['Borrador', 'Borradores'] as [string, string]] : []), ...(!tracking ? [['Favoritos', 'Favoritos'] as [string, string]] : [])]
-  const list = tab === 'Favoritos' ? favorites : events.filter(event => event.status === tab)
-  return <>{tracking && <div className="section-heading"><div><h1>Seguimiento por jornada</h1><p>Consulta mediciones, revisiones y evidencias desde cada jornada y su proyecto.</p></div></div>}
-    <div className="flex flex-wrap gap-3 mb-6">{tabs.map(([value, label]) => <button className={'button ' + (tab === value ? 'primary' : 'outline')} key={value} onClick={() => setTab(value)} aria-pressed={tab === value}>{label}</button>)}</div>
-    <div className="grid gap-4">{list.map(event => <article className="card event-row" key={event.id}><img src={photo(event.image)} alt="" loading="lazy" /><div><h3>{event.title}{event.isDemo && <> <DemoBadge /></>}</h3><small>{event.town} · {event.date ? longDate(event.date) : 'Sin fecha'} · {event.joined} inscritos</small></div>
-      <div className="flex flex-wrap gap-2">{event.status === 'Borrador' ? <><a href={'#/crear/' + event.id} className="button outline">Editar borrador</a><button className="button outline danger" onClick={() => onDelete(event)} aria-label={'Eliminar borrador ' + event.title}><Trash2 size={16} /></button></> : <>{canCreate && event.status === 'Activo' && <a href={'#/crear/' + event.id} className="button outline">Editar</a>}{event.projectId && <a href={'#/proyecto/' + event.projectId} className="button outline">Proyecto</a>}<a href={linkToEvent(event)} className="button outline">Ver jornada</a></>}</div></article>)}
-      {!list.length && <p className="card panel">{tab === 'Favoritos' ? 'Aún no guardas jornadas favoritas.' : canCreate ? 'No hay jornadas en esta sección. ' : 'No hay jornadas en esta sección. Inscríbete a una para verla aquí.'}{canCreate && tab !== 'Favoritos' && <a className="link" href="#/crear">Crear una jornada</a>}</p>}</div>
-  </>
+function EnrollmentDetails({ event }: { event: Event }) {
+  const time = event.time ? event.time + (event.endTime ? ' a ' + event.endTime : '') + ' h' : 'Hora por confirmar'
+  return <dl className="enrollment-details">
+    <div><dt><CalendarDays size={16} aria-hidden="true" />Fecha y hora</dt><dd>{longDate(event.date)} · {time}</dd></div>
+    <div><dt><MapPin size={16} aria-hidden="true" />Punto de encuentro</dt><dd>{event.location ? `${event.location}, ${event.town}` : `${event.town} · punto exacto por confirmar`}</dd></div>
+    <div><dt><Leaf size={16} aria-hidden="true" />Qué llevar</dt><dd>{event.materials?.trim() || 'La organización aún no indicó qué llevar.'}</dd></div>
+    {event.instructions && <div><dt>Indicaciones de la organización</dt><dd>{event.instructions}</dd></div>}
+  </dl>
 }
 
+function directionsUrl(event: Event) {
+  return `https://www.openstreetmap.org/directions?to=${event.lat}%2C${event.lng}`
+}
+
+function UpcomingEnrollment({ event, onCancel }: { event: Event; onCancel: (event: Event) => Promise<void> }) {
+  const [busy, setBusy] = useState(false)
+  const located = event.lat != null && event.lng != null && inHidalgo(event.lat, event.lng)
+
+  async function cancel() {
+    setBusy(true)
+    try { await onCancel(event) }
+    finally { setBusy(false) }
+  }
+
+  return <section className="card panel confirm-card next-enrollment mb-6" aria-labelledby="next-enrollment-title">
+    <div className="flex flex-wrap items-center gap-2"><span className="badge verified"><Check size={13} />Inscripción confirmada</span>{event.isDemo && <DemoBadge />}</div>
+    <div><p className="eyebrow">Tu próxima jornada</p><h2 id="next-enrollment-title">{event.title}</h2></div>
+    <EnrollmentDetails event={event} />
+    <div className="flex flex-wrap gap-2">
+      {located && <a className="button primary" href={directionsUrl(event)} target="_blank" rel="noopener noreferrer"><Navigation size={16} />Cómo llegar</a>}
+      <a className="button outline" href={linkToEvent(event)}>Ver jornada</a>
+      <button type="button" className="button outline" disabled={busy} onClick={cancel}>{busy ? 'Cancelando…' : 'Cancelar inscripción'}</button>
+    </div>
+  </section>
+}
+
+export function MyEvents({ events, enrolled, favorites, tracking, canCreate, initialTab, onDelete, onCancel }: {
+  events: Event[]; enrolled: Event[]; favorites: Event[]; tracking: boolean; canCreate: boolean; initialTab: string
+  onDelete: (event: Event) => void; onCancel: (event: Event) => Promise<void>
+}) {
+  const [tab, setTab] = useState(initialTab)
+  const tabs: [string, string][] = [['Activo', 'Jornadas activas'], ['Finalizado', 'Historial'], ...(canCreate && !tracking ? [['Borrador', 'Borradores'] as [string, string]] : []), ...(!tracking ? [['Favoritos', 'Favoritos'] as [string, string]] : [])]
+  const date = today()
+  const next = !tracking && tab === 'Activo' ? enrolled
+    .filter(event => event.status === 'Activo' && event.date >= date)
+    .sort((a, b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time))[0] : undefined
+  const list = tab === 'Favoritos' ? favorites : events.filter(event => event.status === tab && event.id !== next?.id)
+  return <>{tracking && <div className="section-heading"><div><h1>Seguimiento por jornada</h1><p>Consulta mediciones, revisiones y evidencias desde cada jornada y su proyecto.</p></div></div>}
+    <div className="flex flex-wrap gap-3 mb-6">{tabs.map(([value, label]) => <button className={'button ' + (tab === value ? 'primary' : 'outline')} key={value} onClick={() => setTab(value)} aria-pressed={tab === value}>{label}</button>)}</div>
+    {next && <UpcomingEnrollment key={next.id} event={next} onCancel={onCancel} />}
+    <div className="grid gap-4">{list.map(event => <article className="card event-row" key={event.id}><img src={photo(event.image)} alt="" loading="lazy" /><div><h3>{event.title}{event.isDemo && <> <DemoBadge /></>}</h3><small>{event.town} · {event.date ? longDate(event.date) : 'Sin fecha'} · {event.joined} inscritos</small></div>
+      <div className="flex flex-wrap gap-2">{event.status === 'Borrador' ? <><a href={'#/crear/' + event.id} className="button outline">Editar borrador</a><button className="button outline danger" onClick={() => onDelete(event)} aria-label={'Eliminar borrador ' + event.title}><Trash2 size={16} /></button></> : <>{canCreate && event.status === 'Activo' && <a href={'#/crear/' + event.id} className="button outline">Editar</a>}{event.projectId && <a href={'#/proyecto/' + event.projectId} className="button outline">Proyecto</a>}<a href={linkToEvent(event)} className="button outline">Ver jornada</a></>}</div></article>)}
+      {!next && !list.length && <p className="card panel">{tab === 'Favoritos' ? 'Aún no guardas jornadas favoritas.' : canCreate ? 'No hay jornadas en esta sección. ' : 'No hay jornadas en esta sección. Inscríbete a una para verla aquí.'}{canCreate && tab !== 'Favoritos' && <a className="link" href="#/crear">Crear una jornada</a>}</p>}</div>
+  </>
+}
 
 /** Botón de inscripción: pide, de forma opcional, el grupo o equipo y la matrícula (útil para escuelas y empresas). */
 function EnrollBox({ label, disabled, signedIn, onEnroll }: { label: string; disabled: boolean; signedIn: boolean; onEnroll: (extra?: { group?: string; memberCode?: string }) => void }) {
@@ -326,7 +369,7 @@ export function Detail({ event, events, project, me, enrolled, favorite, impact,
     <div className="detail-hero" style={{ backgroundImage: 'linear-gradient(0deg,#0A161E 0%,#0A161E20 78%), url(' + photo(event.image) + ')' }}><div className="flex flex-wrap gap-2"><Category name={event.category} /><span className="badge">{event.activity}</span>{event.status !== 'Activo' && <span className="badge">{event.status}</span>}{event.isDemo && <DemoBadge />}</div><h1>{event.title}</h1><div className="detail-meta"><span className="icon-line"><MapPin size={16} />{event.town}</span><span className="icon-line"><CalendarDays size={16} />{day} {month} {event.date.slice(0, 4)} · {schedule(event)}</span><span>{event.joined} participantes</span></div></div>
     <div className="detail-layout"><div className="grid gap-6">
       {enrolled && <section className="card panel confirm-card" aria-live="polite"><span className="badge verified"><Check size={13} />Tu lugar está confirmado</span><h2>Lo que necesitas saber</h2>
-        <ul className="plain"><li><CalendarDays size={15} className="inline" /> <strong>{longDate(event.date)}</strong> · {schedule(event)}</li><li><MapPin size={15} className="inline" /> Punto de reunión: {event.location || event.town}</li><li><Leaf size={15} className="inline" /> Materiales: {event.materials ? event.materials.replace(/\n/g, ', ') : 'Guantes, gorra, agua y calzado de campo.'}</li>{event.instructions && <li>Indicaciones de la organización: {event.instructions}</li>}</ul>
+        <EnrollmentDetails event={event} />
         {certificate && <p><Award size={15} className="inline" /> Tu constancia: <a className="link" href={'#/verificar/' + certificate.folio}>{certificate.folio}</a></p>}
         <p className="muted">¿No puedes asistir? Cancela tu lugar para liberarlo a otra persona.</p><button className="button outline" onClick={() => onEnroll()}>Cancelar mi inscripción</button></section>}
       <section className="card panel"><h2>Sobre esta jornada</h2><p className="my-4">{event.description || 'Jornada comunitaria de ' + event.activity.toLowerCase() + ' en ' + event.town + '. Consulta las indicaciones y documenta los resultados con el equipo organizador.'}</p><div className="detail-tiles">{[
@@ -352,7 +395,7 @@ export function Detail({ event, events, project, me, enrolled, favorite, impact,
         <div className="grid gap-2">{attendees.map(row => <div className="queue-item" key={row.userId}><div><strong>{row.name}</strong><small>{row.attendance === 'inscrito' ? 'Inscrito' : row.attendance === 'registrada' ? 'Asistencia registrada' : 'Asistencia confirmada'}</small>{(row.group || row.memberCode) && <small>{row.group ? 'Grupo: ' + row.group : ''}{row.group && row.memberCode ? ' · ' : ''}{row.memberCode ? 'Matrícula: ' + row.memberCode : ''}</small>}</div>
           <div className="flex flex-wrap gap-2">{row.attendance === 'inscrito' && <button className="button outline" onClick={() => void mark(row, 'registrada')}>Registrar asistencia</button>}{row.attendance === 'registrada' && <><button className="button primary" onClick={() => void mark(row, 'confirmada')}>Confirmar asistencia</button><button className="button outline" onClick={() => void mark(row, 'inscrito')}>Deshacer</button></>}<button className="button outline danger" onClick={() => void remove(row)}>Quitar de la jornada</button></div></div>)}{!attendees.length && <p className="muted">Todavía no hay inscripciones.</p>}</div>
         {event.status === 'Activo' && <button className="button outline mt-4" onClick={() => { if (window.confirm('Al finalizar la jornada se cerrarán las inscripciones. ¿Continuar?')) void onFinish() }}>Finalizar jornada</button>}</section>}
-      <section className="card panel"><div className="section-heading"><h2>Ubicación</h2>{located && <div className="flex flex-wrap gap-2"><a className="button outline" target="_blank" rel="noopener noreferrer" href={streetViewUrl(event.lat!, event.lng!)}><Eye size={16} />Street View</a><a className="button outline" target="_blank" rel="noopener noreferrer" href={`https://www.openstreetmap.org/directions?to=${event.lat}%2C${event.lng}`}><Navigation size={16} />Cómo llegar</a></div>}</div>
+      <section className="card panel"><div className="section-heading"><h2>Ubicación</h2>{located && <div className="flex flex-wrap gap-2"><a className="button outline" target="_blank" rel="noopener noreferrer" href={streetViewUrl(event.lat!, event.lng!)}><Eye size={16} />Street View</a><a className="button outline" target="_blank" rel="noopener noreferrer" href={directionsUrl(event)}><Navigation size={16} />Cómo llegar</a></div>}</div>
         {located ? <MapView className="map-board location-board" label={'Punto de reunión de ' + event.title} point={{ lat: event.lat!, lng: event.lng! }} sites={project ? [{ lat: project.lat, lng: project.lng, title: project.title }] : undefined} /> : <p className="muted">La organización aún no marcó el punto de reunión.</p>}<p className="mt-3"><strong>Punto de reunión:</strong> {event.location || event.town}, Hidalgo{project ? <span className="muted"> · El círculo marca el sitio del proyecto.</span> : null}</p></section>
     </div>
     <aside className="card panel capacity"><small>Lugares disponibles</small><div className="flex items-end justify-between gap-2"><strong>{left}</strong><small>de {event.capacity} personas</small></div><progress aria-label="Cupo ocupado" max={event.capacity} value={event.joined} />

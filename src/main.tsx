@@ -187,6 +187,7 @@ function App() {
   const [stats, setStats] = useState<Stats | null>(null)
   const [load, setLoad] = useState<LoadState>('loading')
   const [lists, setLists] = useState<{ enrolled: string[]; favorites: string[] }>({ enrolled: [], favorites: [] })
+  const pendingEnrollments = useRef(new Set<string>())
   const currentPath = useRef(path)
   currentPath.current = path
   const [activity, setActivity] = useState<CommunityActivity[] | null>(null)
@@ -283,6 +284,7 @@ function App() {
   const active = useMemo(() => published.filter(event => event.status === 'Activo'), [published])
   const upcoming = useMemo(() => active.filter(event => event.date >= today()), [active])
   const mine = useMemo(() => (events ?? []).filter(event => canCreate ? event.organizerId === me?.id : lists.enrolled.includes(event.id)), [events, canCreate, me?.id, lists.enrolled])
+  const enrolledEvents = useMemo(() => published.filter(event => lists.enrolled.includes(event.id)), [published, lists.enrolled])
   const favorites = useMemo(() => published.filter(event => lists.favorites.includes(event.id)), [published, lists.favorites])
   const myProjects = useMemo(() => projects.filter(project => project.ownerId === me?.id), [projects, me?.id])
   const reminders = useMemo(() => {
@@ -319,6 +321,24 @@ function App() {
   async function signOut() {
     await auth.signOut()
     go('/')
+  }
+  async function changeEnrollment(event: Event, join: boolean, extra?: Parameters<typeof api.setEnrollment>[3]) {
+    if (!me) { go('/acceso/' + event.id); return }
+    if (pendingEnrollments.current.has(event.id)) return
+    if (!join && !window.confirm(`¿Cancelar tu inscripción a «${event.title}»? Tu lugar quedará libre.`)) return
+    pendingEnrollments.current.add(event.id)
+    try {
+      await api.setEnrollment(event.id, me.id, join, extra)
+      setLists(previous => ({
+        ...previous,
+        enrolled: join ? [...new Set([...previous.enrolled, event.id])] : previous.enrolled.filter(id => id !== event.id),
+      }))
+      notify(join ? '¡Listo! Tu lugar está confirmado.' : 'Cancelaste tu inscripción. Tu lugar quedó libre.')
+      await Promise.all([refresh(), refreshLists(me.id)])
+    } catch (error) {
+      problem(error)
+      void refresh()
+    } finally { pendingEnrollments.current.delete(event.id) }
   }
   const forbidden = (text: string) => <div className="card panel"><h1>{text}</h1><a className="button outline mt-4" href="#/resumen">Ir a mi espacio</a></div>
   let view: ReactNode
@@ -361,7 +381,7 @@ function App() {
       break
     }
     case 'mis-eventos':
-    case 'seguimiento': view = <MyEvents key={path} events={mine} favorites={favorites} tracking={page === 'seguimiento'} canCreate={canCreate} initialTab={id === 'borradores' && canCreate ? 'Borrador' : 'Activo'} onDelete={async item => {
+    case 'seguimiento': view = <MyEvents key={path} events={mine} enrolled={enrolledEvents} favorites={favorites} tracking={page === 'seguimiento'} canCreate={canCreate} initialTab={id === 'borradores' && canCreate ? 'Borrador' : 'Activo'} onCancel={item => changeEnrollment(item, false)} onDelete={async item => {
       if (!window.confirm(`¿Eliminar el borrador «${item.title}»? No se puede deshacer.`)) return
       try { await api.deleteEvent(item.id); await refresh(); notify('Borrador eliminado.') } catch (error) { problem(error) }
     }} />; break
@@ -380,10 +400,7 @@ function App() {
           if (!me) { go('/acceso/' + event.id); return }
           try { await api.setFavorite(event.id, me.id, !lists.favorites.includes(event.id)); await refreshLists(me.id) } catch (error) { problem(error) }
         }}
-        onEnroll={async extra => {
-          if (!me) { go('/acceso/' + event.id); return }
-          try { await api.setEnrollment(event.id, me.id, !enrolled, extra); await Promise.all([refresh(), refreshLists(me.id)]); notify(enrolled ? 'Cancelaste tu inscripción. Tu lugar quedó libre.' : '¡Listo! Tu lugar está confirmado.') } catch (error) { problem(error); void refresh() }
-        }}
+        onEnroll={extra => changeEnrollment(event, !enrolled, extra)}
         onFinish={async () => { try { await api.finishEvent(event.id); await refresh(); notify('Jornada finalizada.') } catch (error) { problem(error) } }} />
       break
     }
