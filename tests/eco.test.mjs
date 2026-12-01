@@ -53,6 +53,48 @@ test('las tareas se programan con respecto a la fecha de la jornada', () => {
   assert.equal(dueDate('', 30), '')
 })
 
+import { inferEcosystem } from '../src/eco/plan.ts'
+test('el ecosistema sale de la altitud y el municipio', () => {
+  assert.equal(inferEcosystem(2151, 'Tulancingo de Bravo').ecosystem, 'bosque templado')
+  assert.equal(inferEcosystem(1700, 'Ixmiquilpan').ecosystem, 'semiárido')
+  assert.equal(inferEcosystem(120, 'Huejutla de Reyes').ecosystem, 'cálido húmedo')
+  assert.equal(inferEcosystem(null).ecosystem, 'bosque templado')
+})
+
+test('las especies se filtran por ecosistema y altitud', () => {
+  const ids = (ecosystem, altitude, terrain = 'ladera') => pickSpecies(terrain, 'en el sitio', { ecosystem, altitude }).map(item => item.id)
+  assert.ok(ids('semiárido', 1700, 'plano').includes('prosopis-laevigata'))
+  assert.ok(!ids('semiárido', 1700, 'plano').includes('pinus-greggii'))
+  assert.ok(ids('cálido húmedo', 200, 'plano').includes('cedrela-odorata'))
+  assert.ok(!ids('cálido húmedo', 200).includes('quercus-rugosa'))
+  assert.ok(!ids('bosque templado', 1600).includes('pinus-montezumae'), 'el ocote no se da por debajo de 2,000 m')
+  assert.ok(ids('bosque templado', 2150).length >= 3)
+})
+
+test('el plan trae temporada, técnicas y avisa si la jornada cae fuera de temporada', () => {
+  const site = { town: 'Tulancingo de Bravo', lat: 20.08, lng: -98.37, altitudeM: 2151 }
+  const inside = buildPlan({ ...forest, ...site, eventDate: '2027-07-10' })
+  assert.equal(inside.season.inWindow, true)
+  assert.equal(inside.season.label, 'junio a agosto')
+  assert.equal(inside.site.ecosystem, 'bosque templado')
+  assert.ok(inside.techniques.length >= 5)
+  assert.ok(inside.species.every(item => item.planting && item.technique && item.stock))
+  assert.ok(!inside.risks.some(item => item.level === 'alto'))
+
+  const outside = buildPlan({ ...forest, ...site, eventDate: '2027-01-15' })
+  assert.equal(outside.season.inWindow, false)
+  assert.equal(outside.risks[0].level, 'alto')
+  assert.match(outside.season.suggestion, /junio de 2027/)
+  assert.equal(buildPlan({ ...forest, ...site, eventDate: '2027-09-15' }).season.suggestion, 'Conviene mover la jornada a junio de 2028, o asegurar riego frecuente y protección.')
+})
+
+test('sin altitud lo pide como dato pendiente y la semiárida no recibe pinos', () => {
+  assert.ok(buildPlan(forest).pending.some(text => /altitud/i.test(text)))
+  const dry = buildPlan({ ...forest, terrain: 'plano', town: 'Ixmiquilpan', altitudeM: 1700, eventDate: '2027-08-01' })
+  assert.equal(dry.site.ecosystem, 'semiárido')
+  assert.ok(dry.species.length > 0 && dry.species.every(item => !/Pinus/.test(item.scientific)))
+})
+
 import { summarize } from '../src/lib/measure.ts'
 test('las mediciones no se suman dos veces: superficie por lote y última revisión', () => {
   const base = { projectId: 'p', planted: null, reviewed: null, alive: null, area: null, waste: null }
