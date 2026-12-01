@@ -1,14 +1,12 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { BarChart3, Bell, CalendarDays, FolderKanban, House, Leaf, LogOut, Map, Megaphone, Menu, MessageSquare, Pin, Plus, ShieldCheck, UserRound, X } from 'lucide-react'
 import { AuthProvider, useAuth } from './auth'
 import { AuthScreen } from './AuthScreens'
-import { AdminPanel, IndicatorPage, VerifyCertificate } from './Admin'
 import { CreateProject, ProjectPage, ProjectsList } from './Projects'
 import { NeedPage, NeedsBoard, ReportNeed } from './Needs'
 import { PlansPage } from './Plans'
-import { CertificatesPage, CheckInPage, OrgPage, ReportPage } from './Reports'
 import * as extras from './lib/extrasApi'
 import { volunteerHours } from './lib/reports'
 import type { NeedsState } from './Needs'
@@ -27,6 +25,14 @@ import type { CertificateRow, CommunityActivity, Measurement, Post, Project, Sta
 import { dueDate } from './eco/plan'
 import type { Plan } from './eco/plan'
 import './styles.css'
+
+const AdminPanel = lazy(() => import('./Admin').then(module => ({ default: module.AdminPanel })))
+const IndicatorPage = lazy(() => import('./Admin').then(module => ({ default: module.IndicatorPage })))
+const VerifyCertificate = lazy(() => import('./Admin').then(module => ({ default: module.VerifyCertificate })))
+const CertificatesPage = lazy(() => import('./Reports').then(module => ({ default: module.CertificatesPage })))
+const CheckInPage = lazy(() => import('./Reports').then(module => ({ default: module.CheckInPage })))
+const OrgPage = lazy(() => import('./Reports').then(module => ({ default: module.OrgPage })))
+const ReportPage = lazy(() => import('./Reports').then(module => ({ default: module.ReportPage })))
 
 const navItems = [
   ['resumen', 'Resumen', House], ['eventos', 'Explorar jornadas', CalendarDays], ['mapa', 'Mapa ambiental', Map], ['necesidades', 'Necesidades', Megaphone], ['reportar', 'Reportar necesidad', Pin], ['proyectos', 'Proyectos', FolderKanban],
@@ -412,7 +418,7 @@ function App() {
 
   return <><Shell page={page} me={me} noticeCount={reminders.length + (activity?.filter(item => item.created_at > seenActivity).length ?? 0)} onExit={signOut}>
     {!configured && <p className="notice error" role="alert">Falta configurar Supabase: define NEXT_PUBLIC_SUPABASE_URL y NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY en el archivo .env.</p>}
-    {view}
+    <Suspense fallback={<Loading />}>{view}</Suspense>
   </Shell><Toasts items={toasts} dismiss={dismiss} /></>
 }
 

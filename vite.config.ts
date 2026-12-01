@@ -11,7 +11,10 @@ export default defineConfig({
       order: 'post',
       handler(_, bundle) {
         const publicAssets = ['offline.html', 'manifest.webmanifest', 'favicon.png', 'icon-180.png', 'icon-192.png', 'icon-512.png', 'icon-maskable.png', 'logo-yoltlalli.png', 'portada.jpg', 'bosque.jpg', 'rio.jpg', 'humedal.jpg']
-        const precache = [...Object.keys(bundle).filter(name => name !== 'index.html'), ...publicAssets].sort()
+        const initialAssets = Object.entries(bundle)
+          .filter(([name, asset]) => name !== 'index.html' && (asset.type !== 'chunk' || !asset.isDynamicEntry))
+          .map(([name]) => name)
+        const precache = [...initialAssets, ...publicAssets].sort()
         const worker = readFileSync(new URL('./src/service-worker.js', import.meta.url), 'utf8')
         const manifest = JSON.stringify(precache)
         const version = createHash('sha256')

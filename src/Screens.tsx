@@ -1,5 +1,5 @@
 import { InstallApp } from './InstallApp'
-import { useEffect, useMemo, useState } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
 import type { FormEvent } from 'react'
 import { AlertTriangle, ArrowLeft, ArrowRight, Award, BarChart3, CalendarDays, Check, Eye, Heart, Leaf, Map as MapIcon, MapPin, Megaphone, MessageSquare, Navigation, Plus, Search, ShieldCheck, Sprout, Trash2, Users } from 'lucide-react'
 import { activities, categories, dateParts, isMaintenance, isThisWeekend, longDate, photo, schedule, spotsLeft, supportTypes, today } from './data'
@@ -17,14 +17,15 @@ import { inHidalgo, municipalities, streetViewUrl } from './lib/hidalgo'
 import { useAuth } from './auth'
 import * as api from './lib/api'
 import type { AttendeeRow, CertificateRow, EventInput, LogEntry, Measurement, Post, PostKind, Profile, Project, Stats, Task } from './lib/api'
-import { Brand, Category, DemoBadge, ErrorState, EventCard, Loading, Metrics, ModerationBar, StatusBadge, go, linkToEvent, timeAgo } from './ui'
+import { Brand, Category, DemoBadge, download, ErrorState, EventCard, Loading, Metrics, ModerationBar, StatusBadge, go, linkToEvent, timeAgo } from './ui'
 import * as mod from './lib/moderation'
 import * as extras from './lib/extrasApi'
 import { AiReviewButton, FlagBadge, HelpAssistant } from './ia/Widgets'
 import type { Flags } from './ia/Widgets'
-import { CheckinPanel, download } from './Reports'
 import { attendanceCsv, groupSummary } from './lib/reports'
 import type { EventComment } from './lib/moderation'
+
+const CheckinPanel = lazy(() => import('./Reports').then(module => ({ default: module.CheckinPanel })))
 
 type Notify = (text: string, kind?: 'ok' | 'error') => void
 const num = (value: number) => value.toLocaleString('es-MX')
@@ -391,7 +392,7 @@ export function Detail({ event, events, project, me, enrolled, favorite, impact,
             {logs === null ? <Loading /> : logs.length ? <ul className="log-list">{logs.map(log => <li key={log.id}><p>{log.note}</p><small>{log.author} · {timeAgo(log.createdAt)}</small></li>)}</ul> : <p className="muted">Todavía no hay notas en la bitácora.</p>}</div>}
       </section>
       {event.status !== 'Borrador' && <EventComments event={event} me={me} owner={owner} enrolled={enrolled} notify={notify} />}
-      {owner && event.status === 'Activo' && <CheckinPanel event={event} notify={notify} />}
+      {owner && event.status === 'Activo' && <Suspense fallback={<Loading text="Cargando asistencia?" />}><CheckinPanel event={event} notify={notify} /></Suspense>}
       {owner && attendees && <section className="card panel"><h2>Asistencia</h2><p className="muted my-2">Inscripción, asistencia registrada y asistencia confirmada son cosas distintas. La constancia se emite al confirmar.</p>
         <div className="flex flex-wrap gap-2 mb-3"><button className="button outline" onClick={async () => { if (!window.confirm('Se confirmará la asistencia de todas las personas con asistencia registrada y se emitirán sus constancias. ¿Continuar?')) return; try { const count = await extras.confirmAllRegistered(event.id); setAttendees(await api.loadAttendees(event.id)); notify(count ? `Se confirmaron ${count} asistencias.` : 'No había asistencias registradas por confirmar.') } catch (problem) { notify(failure(problem), 'error') } }}><Check size={16} />Confirmar a todas las registradas</button><button className="button outline" onClick={() => download(`asistencia-${event.id.slice(0, 8)}.csv`, attendanceCsv(attendees, event))}>Exportar asistencia (CSV)</button><a className="button outline" href={'#/constancias/' + event.id}><Award size={16} />Constancias en lote</a></div>
         {attendees.some(row => row.group) && <div className="group-chips">{groupSummary(attendees).map(item => <span className="chip" key={item.group}>{item.group}: {item.confirmed} de {item.enrolled} confirmadas</span>)}</div>}

@@ -7,7 +7,7 @@ import type { Profile } from './lib/api'
 import * as extras from './lib/extrasApi'
 import type { EventCertificate, OrgImpact, ReportRecord } from './lib/extrasApi'
 import { beforeAfter, coveragePct, kindText, reportCsv, survivalPct } from './lib/reports'
-import { Category, ErrorState, Loading } from './ui'
+import { Category, download, ErrorState, Loading } from './ui'
 import { ImpactSummary } from './ia/Widgets'
 
 type Notify = (text: string, kind?: 'ok' | 'error') => void
@@ -21,14 +21,6 @@ export function QrImage({ text, size = 160, label }: { text: string; size?: numb
   useEffect(() => { let alive = true; import('qrcode').then(module => module.toDataURL(text, { margin: 1, width: size * 2, color: { dark: '#1D3031', light: '#ffffff' } })).then(url => { if (alive) setSrc(url) }).catch(() => undefined); return () => { alive = false } }, [text, size])
   return src ? <img className="qr" src={src} width={size} height={size} alt={label} /> : <span className="qr placeholder" style={{ width: size, height: size }} />
 }
-
-function download(name: string, content: string, type = 'text/csv;charset=utf-8') {
-  const url = URL.createObjectURL(new Blob([content], { type }))
-  const link = document.createElement('a')
-  link.href = url; link.download = name; link.click()
-  setTimeout(() => URL.revokeObjectURL(url), 1000)
-}
-export { download }
 
 /* ───────────── Reporte de impacto con folio ───────────── */
 export function ReportPage({ folio, signedIn }: { folio: string; signedIn: boolean }) {
