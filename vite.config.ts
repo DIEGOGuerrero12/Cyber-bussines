@@ -10,7 +10,7 @@ export default defineConfig({
     generateBundle: {
       order: 'post',
       handler(_, bundle) {
-        const publicAssets = ['offline.html', 'manifest.webmanifest', 'favicon.png', 'icon-180.png', 'icon-192.png', 'icon-512.png', 'icon-maskable.png', 'logo-yoltlalli.png', 'portada.jpg', 'bosque.jpg', 'rio.jpg', 'humedal.jpg']
+        const publicAssets = ['offline.html', 'manifest.webmanifest', 'favicon.png', 'icon-180.png', 'icon-192.png', 'icon-512.png', 'icon-maskable.png', 'logo-yoltlalli.png', 'portada-yoltlalli.jpg', 'portada.jpg', 'bosque.jpg', 'rio.jpg', 'humedal.jpg']
         const initialAssets = Object.entries(bundle)
           .filter(([name, asset]) => name !== 'index.html' && (asset.type !== 'chunk' || !asset.isDynamicEntry))
           .map(([name]) => name)

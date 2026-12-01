@@ -50,9 +50,10 @@
   .icon-line { @apply inline-flex items-center gap-2; }
   .icon-line svg { @apply shrink-0; }
   .brand { @apply inline-flex w-fit items-center gap-2.5 text-white; line-height: 1; }
-  .brand-icon { @apply grid size-10 shrink-0 place-items-center overflow-hidden rounded-xl bg-white/15; }
-  .brand-icon img { @apply size-full; }
-  .brand-wordmark { @apply h-auto w-28 rounded-lg bg-white px-2 py-1; }
+  .brand-icon { @apply grid size-10 shrink-0 place-items-center; }
+  .brand-icon img { @apply size-full object-contain; }
+  .brand-wordmark { @apply h-auto w-28; }
+  .brand-wordmark, .brand-icon img { filter: drop-shadow(0 0 1px var(--color-mist)); }
   .brand strong { font-size: 1.25rem; letter-spacing: -.04em; }
   .brand small { @apply mt-1 block text-[.64rem] font-bold tracking-[.22em] text-white/70; }
   .eyebrow { @apply mb-2 block text-xs font-bold uppercase tracking-[.18em] text-pine; }
@@ -67,7 +68,7 @@
   .public-nav nav { @apply flex flex-wrap gap-x-6 gap-y-2 text-sm text-white/85; }
   .public-nav nav a:hover, .login-link:hover { text-decoration: underline; }
   .login-link { @apply text-sm font-semibold; }
-  .hero { @apply bg-forest py-16 text-white md:py-[4.5rem]; background-image: linear-gradient(90deg,#0A161E 0%,#0A161E 31%,#0A161Ee6 43%,#0A161E2a 76%), url('/portada.jpg'); background-position: right center; background-size: cover, auto 100%; background-repeat: no-repeat; }
+  .hero { @apply bg-forest py-16 text-white md:py-[4.5rem]; background-image: linear-gradient(90deg,#0A161E 0%,#0A161E 31%,#0A161Ee6 43%,#0A161E2a 76%), url('/portada-yoltlalli.jpg'); background-position: right center; background-size: cover, auto 100%; background-repeat: no-repeat; }
   .hero-tag { @apply mb-5 inline-flex items-center gap-2 rounded-full border border-white/25 bg-white/10 px-3 py-1.5 text-xs font-semibold; }
   .hero-tag span { @apply size-2 rounded-full bg-moss; }
   .hero h1 { font-size: clamp(3rem, 6vw, 4.5rem); letter-spacing: -.063em; line-height: .99; }
@@ -589,13 +590,13 @@
 }
 
 @media (max-width: 760px) {
-  .hero { background-image: linear-gradient(180deg, #0A161E00 0%, #0A161E00 16%, #0A161E 34%), url('/portada.jpg'); background-size: 100% auto, 100% 15rem; background-position: top, top; background-repeat: no-repeat; padding-top: 13rem; }
+  .hero { background-image: linear-gradient(180deg, #0A161E00 0%, #0A161E00 16%, #0A161E 34%), url('/portada-yoltlalli.jpg'); background-size: 100% auto, 100% 15rem; background-position: top, top; background-repeat: no-repeat; padding-top: 13rem; }
   .hero::before { mask-image: none; opacity: .05; }
   .needs-section { padding-inline: 1rem; }
   .item-row { grid-template-columns: 1fr; }
 
   .public-nav nav { order: 3; width: 100%; }
-  .hero { background-size: cover; background-image: linear-gradient(90deg,#0A161Ef2,#0A161E73),url('/portada.jpg'); }
+  .hero { background-size: cover; background-position: center, 78% center; background-image: linear-gradient(90deg,#0A161Ef2,#0A161E73),url('/portada-yoltlalli.jpg'); }
   .metric { flex-wrap: wrap; }
   .public-metrics .metric { justify-content: flex-start; }
 }

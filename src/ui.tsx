@@ -19,7 +19,7 @@ export const logoUrl = import.meta.env.BASE_URL + 'logo-yoltlalli.png'
 export function Brand({ compact = false }: { compact?: boolean }) {
   return <a href="#/" className="brand" aria-label="Yoltlalli Hidalgo, inicio">
     {compact
-      ? <><span className="brand-icon"><img src={import.meta.env.BASE_URL + 'icon-192.png'} alt="" width={40} height={40} /></span><strong>Yoltlalli<small>HIDALGO</small></strong></>
+      ? <><span className="brand-icon"><img src={logoUrl} alt="" width={40} height={40} /></span><strong>Yoltlalli<small>HIDALGO</small></strong></>
       : <img className="brand-wordmark" src={logoUrl} alt="" width={440} height={223} />}
   </a>
 }
