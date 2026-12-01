@@ -180,15 +180,41 @@ export function NeedPage({ folio, me, events, notify, reload }: PageProps) {
   const accepting = ['buscando', 'ofrecido', 'programada'].includes(need.status)
   const action = primaryAction(need.status, need.items, need.offers, Boolean(liveEvent))
   const coordinatorOffers = need.offers.filter(offer => offer.mode === 'coordinar' && offer.status === 'propuesta')
+  const confirmedCoordinator = need.offers.find(offer =>
+    need.coordinatorId && offer.orgId === need.coordinatorId && offer.mode === 'coordinar' && offer.status === 'aceptada')
+  const coordinatorName = confirmedCoordinator?.orgName ?? (coordinator ? me?.organization || me?.name : undefined)
+  const pendingItems = need.items.filter((_, index) => !covers[index].done)
+  const needsSummary = action.kind === 'result' ? 'La atención ya tiene un resultado documentado.'
+    : need.status === 'rechazada' ? 'El reporte no está publicado.'
+    : !accepting ? 'El reporte está en revisión.' : !need.items.length ? 'El reporte no detalla apoyos específicos.'
+    : pendingItems.length ? headline(pendingItems, need.offers) : 'El apoyo solicitado ya está confirmado.'
+  const showOfferAbove = org && me && action.kind === 'offer'
+
+  function jumpToSection(id: string) {
+    const section = document.getElementById(id)
+    section?.focus({ preventScroll: true })
+    section?.scrollIntoView({ block: 'start' })
+  }
 
   return <><a href="#/necesidades" className="icon-line mb-4"><ArrowLeft size={16} />Todas las necesidades</a>
     <div className="card panel project-head"><div className="flex flex-wrap items-center gap-2"><StatusPill status={need.status} />{need.isDemo && <DemoBadge />}<span className="badge">Folio {need.folio}</span><span className="badge">{reportKinds.find(([value]) => value === need.kind)?.[1]}</span><span className="badge">{topicLabel(need.topic)}</span><span className={'badge chip urgency-' + need.urgency}>{urgencyLabel[need.urgency]}</span></div>
       <h1>{need.title}</h1><p className="icon-line muted"><MapPin size={15} />{need.location ? need.location + ', ' : ''}{need.town}, Hidalgo · Reporte de {need.reporterName} · {timeAgo(need.createdAt)}</p>
+      <section className="need-next-step" aria-label="Resumen y siguiente paso">
+        <dl className="need-next-step-details">
+          <div><dt>Qué falta</dt><dd>{needsSummary}</dd></div>
+          <div><dt>Quién coordina</dt><dd>{coordinatorName ?? (need.coordinatorId ? 'Organización asignada' : 'Por confirmar')}</dd></div>
+        </dl>
+        {showOfferAbove ? <OfferForm need={need} me={me} notify={notify} onDone={refresh} cta="Ofrecer apoyo" />
+          : action.kind === 'enroll' && liveEvent ? <a className="button primary" href={linkToEvent(liveEvent)}><Users size={16} />Inscribirme · {longDate(liveEvent.date)}</a>
+          : action.kind === 'result' ? <button type="button" className="button primary" onClick={() => jumpToSection('need-result')}>Ver resultado</button>
+          : action.kind === 'offer' ? <button type="button" className="button primary" onClick={() => jumpToSection('need-offers')}>Ver cómo ayudar</button>
+          : <button type="button" className="button outline" onClick={() => jumpToSection('need-timeline')}>Ver seguimiento</button>}
+      </section>
       <p className="notice">{statusHelp[need.status]}{need.status === 'rechazada' && need.reviewNote ? ' Motivo: ' + need.reviewNote : ''}</p>
       <p>{need.description}</p>{need.photoUrl && <figure><img className="evidence-photo" src={photo(need.photoUrl)} alt={need.photoCaption || 'Fotografía del reporte'} /><figcaption className="muted">{need.photoCaption}</figcaption></figure>}
       {need.photoUrl && (coordinator || admin) && <ModerationBar hidden={false} label="Quitar fotografía" confirmLabel="Quitar fotografía" onHide={reason => mod.removeNeedPhoto(need.id, reason).then(refresh)} />}
       {!need.photoUrl && need.photoRemovedReason && <p className="notice">Se quitó la fotografía de este reporte: {need.photoRemovedReason}</p>}
-      <div className="flex flex-wrap gap-2">{liveEvent && <a className="button primary" href={linkToEvent(liveEvent)}><Users size={16} />Inscribirme · {longDate(liveEvent.date)}</a>}
+      <div className="flex flex-wrap gap-2">
         {me && !reporter && need.status !== 'pendiente' && need.status !== 'rechazada' && <button className="button outline" aria-pressed={need.supportedByMe} onClick={() => void run(() => needsApi.supportNeed(need.id, me.id, !need.supportedByMe))}><Eye size={16} />{need.supportedByMe ? 'Ya lo observaste' : 'También lo observé'} · {need.supports}</button>}
         {!me && <a className="button outline" href={'#/acceso'}>Inicia sesión para participar</a>}
         <a className="button outline" target="_blank" rel="noopener noreferrer" href={streetViewUrl(need.lat, need.lng)}><Eye size={16} />Street View</a></div></div>
@@ -203,10 +229,10 @@ export function NeedPage({ folio, me, events, notify, reload }: PageProps) {
         {need.items.length ? <div className="grid gap-2 mt-3">{covers.map((cover, index) => <div key={need.items[index].id} className={'cover-row ' + (cover.done ? 'done' : '')}><div><strong>{kindLabel[cover.kind]}{need.items[index].label ? ' · ' + need.items[index].label : ''}</strong><small>{cover.qty != null ? `${cover.accepted} de ${cover.qty} confirmados` : cover.done ? 'Confirmado' : 'Sin confirmar'}{cover.proposed ? ` · ${cover.proposed} en propuesta` : ''}</small></div>{cover.qty != null && <progress max={cover.qty} value={Math.min(cover.accepted, cover.qty)} aria-label="Apoyo confirmado" />}{cover.done ? <span className="badge verified"><Check size={13} />Confirmado</span> : <span className="badge">Pendiente</span>}</div>)}</div> : <p className="muted mt-2">La persona que reportó no indicó apoyo específico.</p>}
         <p className="coverage-line mt-3">{headline(need.items, need.offers)}</p></section>
 
-      <section className="card panel"><h2>Propuestas de apoyo</h2>
+      <section id="need-offers" tabIndex={-1} className="card panel need-jump-target"><h2>Propuestas de apoyo</h2>
         <div className="grid gap-2 mt-3">{need.offers.map(offer => <OfferRow key={offer.id} offer={offer} need={need} me={me} admin={admin} coordinator={coordinator} run={run} />)}{!need.offers.length && <p className="muted">Aún no hay propuestas.</p>}</div>
-        {org && accepting && me && <OfferForm need={need} me={me} notify={notify} onDone={refresh} cta={action.kind === 'offer' ? action.label : 'Ofrecer apoyo'} />}
-        {!org && me && accepting && <p className="muted mt-3">Las empresas, instituciones y colectivos pueden ofrecer apoyo desde su cuenta de organización.</p>}</section>
+        {org && accepting && me && !showOfferAbove && <OfferForm need={need} me={me} notify={notify} onDone={refresh} cta="Ofrecer apoyo" />}
+        {!org && accepting && <p className="muted mt-3">Las empresas, instituciones y colectivos pueden ofrecer apoyo desde su cuenta de organización. Cuando se publique una jornada, podrás inscribirte como voluntario.</p>}</section>
 
       {(coordinator || admin) && <section className="card panel"><h2>Coordinación</h2>
         {admin && coordinatorOffers.length > 0 && !need.coordinatorId && <p className="notice mt-3">Hay {coordinatorOffers.length} {coordinatorOffers.length === 1 ? 'organización que se ofrece' : 'organizaciones que se ofrecen'} a coordinar. Confirma a una en «Propuestas de apoyo».</p>}
@@ -218,11 +244,11 @@ export function NeedPage({ folio, me, events, notify, reload }: PageProps) {
 
       {admin && need.status === 'pendiente' && <section className="card panel"><h2>Revisión</h2><ReviewForm need={need} run={run} /></section>}
 
-      {(need.status === 'resultado' || need.status === 'atendido') && <section className="card panel"><h2>Resultado</h2><p className="my-2">{need.resultNote || 'El resultado se está documentando.'}</p>{need.resultUrl && <img className="evidence-photo" src={need.resultUrl} alt="Evidencia del resultado" loading="lazy" />}
+      {(need.status === 'resultado' || need.status === 'atendido') && <section id="need-result" tabIndex={-1} className="card panel need-jump-target"><h2>Resultado</h2><p className="my-2">{need.resultNote || 'El resultado se está documentando.'}</p>{need.resultUrl && <img className="evidence-photo" src={need.resultUrl} alt="Evidencia del resultado" loading="lazy" />}
         {need.status === 'resultado' && <p className="muted mt-2">¿El problema persiste? Cuéntalo en un comentario abajo.</p>}</section>}
     </div>
     <aside className="grid gap-5 content-start">
-      <section className="card panel"><h2>Seguimiento</h2>{(coordinator || admin) && updates && <AiReviewButton label="Revisar comentarios con IA" items={updates.filter(item => item.kind === 'comentario' && !item.hidden).map(item => ({ id: item.id, text: item.note }))} onFlags={setFlags} />}<div className="mt-3"><Timeline updates={updates} canModerate={coordinator || admin} onChange={refresh} flags={flags} /></div>
+      <section id="need-timeline" tabIndex={-1} className="card panel need-jump-target"><h2>Seguimiento</h2>{(coordinator || admin) && updates && <AiReviewButton label="Revisar comentarios con IA" items={updates.filter(item => item.kind === 'comentario' && !item.hidden).map(item => ({ id: item.id, text: item.note }))} onFlags={setFlags} />}<div className="mt-3"><Timeline updates={updates} canModerate={coordinator || admin} onChange={refresh} flags={flags} /></div>
         {me && need.status !== 'pendiente' && need.status !== 'rechazada' && <CommentForm need={need} me={me} notify={notify} onDone={refresh} />}</section>
       <section className="card panel"><h2>Ubicación</h2><MapView className="map-board location-board mt-3" label={'Ubicación de ' + need.title} point={{ lat: need.lat, lng: need.lng }} /></section>
     </aside></div></>

@@ -375,6 +375,12 @@
   .need-body { @apply flex flex-1 flex-col gap-2.5 p-5; }
   .need-body blockquote { @apply text-sm italic; color: #4C646C; border-left: 3px solid #5D8237; padding-left: .75rem; }
   .coverage-line { @apply text-sm font-semibold; color: #304F28; }
+  .need-next-step { @apply grid justify-items-start gap-3 rounded-xl border border-mist bg-[#F1F3F1] p-4; }
+  .need-next-step-details { @apply grid w-full gap-3 sm:grid-cols-2; }
+  .need-next-step-details dt { @apply text-sm font-semibold text-pine; }
+  .need-next-step-details dd { @apply mt-1; overflow-wrap: anywhere; }
+  .need-next-step .results-form { @apply w-full; }
+  .need-jump-target { scroll-margin-top: 7rem; }
   .need-status { font-weight: 700; }
   .need-pendiente { background: #F6EBC9; color: #715124; }
   .need-buscando { background: #E3EAEC; color: #3F5961; }
