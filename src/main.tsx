@@ -51,6 +51,7 @@ function Shell({ page, me, noticeCount, onExit, children }: { page: string; me: 
   const visible = navItems.filter(([id]) => {
     if (id === 'crear') return canCreate || !me
     if (id === 'admin') return api.isAdmin(me)
+    if (id === 'reportar') return api.canReportNeed(me)
     if (['resumen', 'mis-eventos', 'seguimiento'].includes(id)) return Boolean(me) && !api.isAdmin(me)
     return true
   })
@@ -328,7 +329,7 @@ function App() {
     case 'avisos': view = me && <Notices reminders={reminders} activity={activity} activityError={activityError} needNotices={needNotices} />; break
     case 'necesidades': view = <NeedsBoard needs={needs} events={published} me={me} state={needsState} retry={retry} />; break
     case 'necesidad': view = <NeedPage key={id} folio={id ?? ''} me={me} events={events ?? []} notify={notify} reload={refresh} />; break
-    case 'reportar': { const [la, lo] = (id ?? '').split(',').map(Number); view = me && <ReportNeed key={id ?? 'nuevo'} me={me} needs={needs} start={Number.isFinite(la) && Number.isFinite(lo) && id ? { lat: la, lng: lo } : undefined} notify={notify} onCreated={refresh} />; break }
+    case 'reportar': { const [la, lo] = (id ?? '').split(',').map(Number); view = me && !api.canReportNeed(me) ? <Redirect to="/necesidades" /> : me && <ReportNeed key={id ?? 'nuevo'} me={me} needs={needs} start={Number.isFinite(la) && Number.isFinite(lo) && id ? { lat: la, lng: lo } : undefined} notify={notify} onCreated={refresh} />; break }
     case 'cuenta': view = me && <Account me={me} canCreate={canCreate} onExit={signOut} notify={notify} onSaved={() => void auth.reloadProfile()} />; break
     case 'resumen': view = me && <Dashboard me={me} mine={mine} published={published} projects={projects} tasks={tasks} returned={returned} hours={hours} certificates={certificates} adminPending={adminPending + needsToReview} needs={needs} />; break
     case 'eventos':
