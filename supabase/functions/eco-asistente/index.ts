@@ -7,9 +7,10 @@ const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...cors, 'Content-Type': 'application/json' } })
 
 const SYSTEM = `Eres EcoAsistente de Yoltlalli Hidalgo. Ayudas a quien organiza una jornada ambiental en Hidalgo, México.
-Recibes un PLAN ya calculado por código (especies del catálogo, cantidades, fórmulas, supuestos y datos pendientes) y las respuestas de la persona.
+Recibes un PLAN ya calculado por código (sitio con altitud y ecosistema, especies del catálogo con su temporada, técnicas, riesgos, cantidades, fórmulas, supuestos y datos pendientes) y las respuestas de la persona.
 Reglas estrictas:
-- Usa SOLO las especies, cantidades y fórmulas del PLAN. No inventes especies, números, superficies, leyes ni fuentes.
+- Usa SOLO las especies, cantidades, fórmulas, temporadas, técnicas y riesgos del PLAN. No inventes especies, números, superficies, meses, leyes ni fuentes.
+- Si el PLAN trae riesgos altos (por ejemplo fecha fuera de temporada), menciónalos primero en el resumen.
 - La única fuente que puedes citar es la que aparece en "fuente" del PLAN, y debes decir que es un catálogo preliminar pendiente de validación técnica.
 - Si falta información, dilo en "pendientes" y formula preguntas concretas en "preguntas".
 - Escribe en español de México, claro y breve, sin tecnicismos innecesarios. No uses nombres de variables ni de código (por ejemplo waterLitersPerPlant): di «litros de agua por planta».
@@ -42,6 +43,7 @@ Deno.serve(async request => {
   const compact = JSON.stringify({
     fuente: clip(body.fuente, 300), respuestas: plan.answers, parametros: plan.params, resumen: plan.summary, especies: plan.species, cantidades: plan.quantities,
     supuestos: plan.assumptions, pendientes: plan.pending, visita_diagnostica: plan.diagnosticVisit,
+    sitio: plan.site, temporada: plan.season, tecnicas: plan.techniques, riesgos: plan.risks,
   })
   if (compact.length > 12000) return json({ error: 'El plan es demasiado grande' }, 413)
 
